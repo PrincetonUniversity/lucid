@@ -135,6 +135,9 @@ This branch significantly improves the functionality and performance of match ac
 
 ## Also on this branch (not C backend)
 - Frontend fixes: module interfaces check global type declarations against their full definitions; record elimination also removes global user type declarations.
+- Table.install_ternary was removed, because there are now ternary tables.
+- Installing to a full table causes the interpreter to warn, not halt.
+
 
 
 ## Known limits / next
