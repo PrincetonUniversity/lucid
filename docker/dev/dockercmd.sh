@@ -14,6 +14,11 @@ TAG="${TAG:-latest}"                         # tag to pull/publish
 PLATFORM="${PLATFORM:-}"
 HOME_DIR="/home/ubuntu"
 CONTAINER="$IMAGE"  # name of the persistent background container
+# NET_ADMIN lets the interpreter and the tests create/configure veth interfaces
+# IPv6 off to reduce packet spam from the kernel
+NET_ARGS=(--cap-add=NET_ADMIN
+          --sysctl net.ipv6.conf.all.disable_ipv6=1
+          --sysctl net.ipv6.conf.default.disable_ipv6=1)
 
 usage() {
     cat <<EOF
@@ -48,9 +53,7 @@ cmd_build() {
     docker build "${build_args[@]}" "$SCRIPT_DIR"
 }
 
-# Resolve a path to an absolute path (portable; macOS lacks GNU realpath).
-# For directories, cd into them so paths like "." or "../foo" resolve to
-# their real name rather than "." / "foo".
+# Resolve an absolute path (should work on macos too)
 abspath() {
     local p="$1"
     if [[ -d "$p" ]]; then
@@ -63,8 +66,7 @@ abspath() {
 require_path() { [[ -e "$1" ]] || { echo "error: no such path: $1" >&2; exit 1; }; }
 
 cmd_enter() {
-    # --cap-add=NET_ADMIN lets the interpreter create/configure veth interfaces.
-    local run_args=(--rm -it --cap-add=NET_ADMIN)
+    local run_args=(--rm -it "${NET_ARGS[@]}")
 
     local path="${1:-}"
     if [[ -n "$path" ]]; then
@@ -90,7 +92,7 @@ cmd_up() {
     container_exists && docker rm -f "$CONTAINER" >/dev/null
 
     # Start the shell in the home dir (-w $HOME_DIR)
-    local run_args=(-d --name "$CONTAINER" --cap-add=NET_ADMIN -w "$HOME_DIR")
+    local run_args=(-d --name "$CONTAINER" "${NET_ARGS[@]}" -w "$HOME_DIR")
     local mount_at="$HOME_DIR"
     local path="${1:-}"
     if [[ -n "$path" ]]; then
@@ -100,7 +102,7 @@ cmd_up() {
         run_args+=(-v "$abs:$mount_at")
     fi
 
-    # sleep infinity keeps the container alive for exec/IDE attach.
+    # sleep infinity keeps the container alive for exec/IDE attach
     docker run "${run_args[@]}" "$IMAGE" sleep infinity >/dev/null
     echo "container '$CONTAINER' is up (mounted at: $mount_at)."
     echo "Attach your IDE (VSCode: Dev Containers > Attach to Running Container)"
@@ -138,14 +140,14 @@ cmd_down() {
 }
 
 cmd_pull() {
-    # Fetch the prebuilt image (Docker picks your arch) and tag it for local use
+    # Fetch and tag the prebuilt image
     docker pull "$REMOTE:$TAG"
     docker tag "$REMOTE:$TAG" "$IMAGE"
 }
 
 cmd_publish() {
     # Multi-arch build + push. Requires `docker login ghcr.io` first 
-    # Uses a buildx builder with the docker-container driver (created here if missing)
+    # Creates / uses a buildx builder with the docker-container driver
     local platforms="${PLATFORMS:-linux/amd64,linux/arm64}"
     docker buildx inspect lucid-builder >/dev/null 2>&1 \
         || docker buildx create --name lucid-builder --driver docker-container >/dev/null

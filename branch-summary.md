@@ -2,54 +2,50 @@
 
 This branch improves `lucidcc`, the Lucid to C compiler, from a prototype 
 with many bugs, no tests, and poor performance, to a usable (beta stage) 
-backend. 
+backend. Main additions are support for background and delayed events, 
+more efficient exact-match tables, and a new testing framework for 
+validating equivalence of interpreter and compiler output. 
 
-Prior to this branch, the C backend generated code that was wrong 
-in basic ways, e.g., events were sometimes serialized as empty packets 
-and multi-byte headers were parsed in the wrong byte order. There were 
-also limitations that prevented most programs from working, e.g., handlers 
-could only generate one output and there was no support for background 
-event handling (for multi threading). There were also many mismatches 
-between the behavior of compiled programs and that of the Lucid interpreter.
+There are also *many* smaller improvements and bug fixes.
 
-After this branch, the compiler supports most of Lucid, it generates relatively efficient (but still single threaded) code, and there is a testing framework for validating equivalence of interpreter and compiler output. 
 
 ## Testing instructions
 
-- Try the new lucid compiler on programs with async and delayed events
 
-- Benchmark and compare the table implementations
+- Try the new lucid-to-c compiler on programs with async and delayed events
+
+- Run simple benchmarks to compare table implementations
 
 - Try out the new testing and benchmark harnesses
 
 
 
-## Supporting core Lucid features
+## Core Lucid features
 A number of core features were missing from `lucidcc`, which this branch added.
 
-- (**feature**) **Multi event generation.** The C compiler now generates code that 
+- **Multi event generation.** The C compiler now generates code that 
   supports handlers that generate multiple events, by tracking an output list of 
   events.
-- (**feature**) **Asynchronous event generation.** Compiled programs now 
+-  **Asynchronous event generation.** Compiled programs now 
   support asynchronous processing of generated events, useful for, e.g., 
   background data-structure maintenence.
-- (**feature**) **Delayed events.** Compiled programs also support delayed events, 
+- **Delayed events.** Compiled programs also support delayed events, 
   like the interpreter. Delaying an event schedules it for handling in the 
   future. The generated c code uses a calendar queue for delayed events. 
-- (**feature**) **Backpressure / early drops.** Compiled programs run in a pipeline 
+- **Backpressure / early drops.** Compiled programs run in a pipeline 
   of stages (anticipating future multi-core support). Under load, the pipeline drops 
   packets in 2 specific queues: the input queue to the NIC and the recirculation queue.
   This prevents livelock type scenarios and also prevents overly-aggresive use of 
   recirculation from stalling the data path. There are other reasonable policies, so this should become configurable once we've looked at them more.
-- (**feature**) **Missing builtins.** Added `Sys.time()` (per-event timestamp set by the 
+- **Missing builtins.** Added `Sys.time()` (per-event timestamp set by the 
   driver) and standard IP checksums (currently expressed as `hash<16>(checksum, ...)`).
-- (**feature**) **Records for event args and globals.** Records can now be used as event 
+- **Records for event args and globals.** Records can now be used as event 
   arguments and for custom data structures built from Arrays and Tables.
-- (**feature**) **`Payload.t`** event args (unparsed packet payload) now supported. 
-- (**feature**) **Custom-width ints** Custom-width ints, `int<n>`, are now 
+- **`Payload.t`** event args (unparsed packet payload) now supported. 
+- **Custom-width ints** Custom-width ints, `int<n>`, are now 
   stored in the smallest C int type that fits, and operations that can overflow 
   are automatically masked. 
-- (**feature**) **Timestamps** The DPDK driver now calculates nanosecond timestamps, 
+- **Timestamps** The DPDK driver now calculates nanosecond timestamps, 
   at packet arrival, consistent with the interpreter and tofino targets.
 
 
@@ -96,29 +92,29 @@ This branch significantly improves the functionality and performance of match ac
 
 
 ## Fixes
-- (**bug fix**) **Tables miss.** Misses in table entries did not run the 
+- **Tables miss.** Misses in table entries did not run the 
   default action, they matched the first empty entry which triggered action 0.
-- (**bug fix**) **Exact tables.** Exact table install incorrectly used its 
+- **Exact tables.** Exact table install incorrectly used its 
   key as its mask. 
-- (**bug fix**) **Network-byte ordering.** Header fields now parsed and 
+- **Network-byte ordering.** Header fields now parsed and 
   serialized in network byte order; sub-byte bitfields correctly packed.
-- (**bug fix**) **Output packet length.** With previous PCAP driver, 
+- **Output packet length.** With previous PCAP driver, 
   caplen of emitted packets was always 0; dpdk driver had other len-related 
   issues. Both fixed.
-- (**bug fix**) **Undefined behavior.** Removed numerous sources of undefined 
+- **Undefined behavior.** Removed numerous sources of undefined 
   behavior in generated C code: pointer-cast type punning; 
   unaligned loads and store; and incorrectly calculated event container sizes.
-- (**bug fix**) **Unsupported feature detection.** Features the backend doesn't 
+- **Unsupported feature detection.** Features the backend doesn't 
   yet support (multicast, saturating arithmetic, bit concat, certain field layouts, 
   int types wider than 64 bits) now cause compiler errors instead of incorrect C code. 
-- (**bug fix**) **Smaller issues.** Fixed C operator precedence and `mod` name 
+- **Smaller issues.** Fixed C operator precedence and `mod` name 
   collision; bit-aligned hash calc semantics; fixed numerous printf and formatter 
   bugs; set correct port on event recirculate; fixed bugs in hash implementation.
-- (**bug fix**) **Support large internal values** Fixed a bug causing compiler    
+- **Support large internal values** Fixed a bug causing compiler    
   crash for values larger than 63 bits.
 
 
-## Compile codebase improvements
+## Compiler codebase improvements
 - **IR simplification.** Generalized the C backend's intermediate representation, 
   so that it could represent Lucid programs with value semantics and abstract 
   builtins as used in the interpreter IR and also Lucid programs with reference 
@@ -140,7 +136,7 @@ This branch significantly improves the functionality and performance of match ac
 
 
 
-## Known limits / next
-- Not yet supported: multicast (`generate_ports`), saturating arithmetic, bit concatenation, and integers wider than 64 bits.
-- `hash` (other than `checksum`) is target-specific by design.
+## Limitations
+- Not yet supported: saturating arithmetic, bit concatenation, and integers wider than 64 bits.
+- `hash` (other than `checksum`) has target-dependent behavior.
 
