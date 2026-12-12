@@ -338,6 +338,7 @@ compile_cmd ()
 }
 
 # --- MAIN ---
+>&2 echo "warning: docker_lucid.sh is deprecated; use ./docker/dev/dockercmd.sh instead."
 ensure_docker
 
 case $1 in    
