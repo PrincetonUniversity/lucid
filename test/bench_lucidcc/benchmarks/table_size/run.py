@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Benchmark script for lucid's tables, 
-   measures throughput as the number of entries in a table increases from 0 - 4096,
-   for exact and ternary tables use the same way.
+"""Benchmark script for Lucid tables:
+   measures throughput as the number of entries grows from 0 to 4096,
+   for exact and ternary tables used the same way.
 
    Uses the programs: 
     examples/lucidcc/ethswaprefl_table.dpt          (exact)
@@ -36,14 +36,13 @@ PAYLOAD = ("PAYLOAD-DATA" * 4).encode().hex()
 
 
 def frame(key):
-    """ethpkt with "key" as the last 32 bits of its header"""
+    """ethpkt with `key` in the low 32 bits of dst_mac"""
     return {"name": "ethpkt", "args": [f"0x{(0x0002 << 32) | key:012x}", "0x112233445566", "0x0800", PAYLOAD],
             "locations": ["0:1"], "timestamp": 0}
 
 
 def packet_keys(n, traffic):
-    """the keys of the replayed packets: none is in the table (miss), or all are (hit).
-       The entries' keys are 1 ... n; an empty table can only miss."""
+    """Return N_PACKETS keys that either all miss or hit entries 1..n evenly."""
     if traffic == "miss" or n == 0:
         return [MISS_KEY_BASE + i for i in range(N_PACKETS)]
     return [1 + (i * n) // N_PACKETS for i in range(N_PACKETS)]

@@ -1,5 +1,5 @@
 {
-  "comment": "Run with --preload-port 2: 256 installs on port 2 (keys 1..256) are sent once, then 64 frames on port 1 are replayed, whose lookups all hit, spread over the keys.",
+  "comment": "Use --preload-port 2: preloads 256 entries (keys 1..256) on port 2, then replays 64 hitting frames on port 1.",
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [
     {"name": "do_install", "args": [1, "0x0801"], "locations": ["0:2"], "timestamp": 0},

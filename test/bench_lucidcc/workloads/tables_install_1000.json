@@ -1,5 +1,5 @@
 {
-  "comment": "Run with --preload-port 2: 1000 installs on port 2 (keys 1..1000) are sent once, then 64 lookups on port 1 are replayed, spread over the keys (all hit). The table scans in install order, so later keys cost more.",
+  "comment": "Use --preload-port 2: preloads 1000 entries (keys 1..1000) on port 2, then replays 64 hitting lookups on port 1.",
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [
     {"name": "do_install", "args": [1, 1001], "locations": ["0:2"], "timestamp": 0},

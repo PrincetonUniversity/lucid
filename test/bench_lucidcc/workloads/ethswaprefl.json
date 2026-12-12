@@ -1,5 +1,5 @@
 {
-  "comment": "64 distinct 62-byte ethernet frames on port 1, replayed endlessly. Timestamps are ignored: the pcap PMD replays as fast as it can.",
+  "comment": "64 distinct 62-byte Ethernet frames on port 1, replayed in a loop.",
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [
     {"name": "ethpkt", "args": ["0xaabbccdd0000", "0x112233440000", "0x0800", "5041594c4f41442d444154415041594c4f41442d444154415041594c4f41442d444154415041594c4f41442d44415441"], "locations": ["0:1"], "timestamp": 0},

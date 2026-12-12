@@ -5,7 +5,7 @@ All input ports replay their pcap workloads in an endless loop,
 at max possible rate; outputs are dropped in DPDK by the PMD.
 
 Usage:
-bench.py PROGRAM.dpt WORKLOAD [--preload-port P ...] [--duration S] [--warmup S] [--label L] [--out results.jsonl]
+bench.py PROGRAM.dpt WORKLOAD [--preload-port P ...] [--duration S] [--warmup S] [--label L] [--out results.jsonl] [--container]
 
 - WORKLOAD is an interpreter spec file
     - timestamps are ignored

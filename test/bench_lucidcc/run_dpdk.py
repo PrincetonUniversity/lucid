@@ -3,7 +3,7 @@
    bench.py copies this script to work dirs that it creates and runs it to execute 
    a benchmark. 
 
-   This script expects the work dir its in to contain: 
+   This script expects the work dir it's in to contain: 
         build/        the lucidcc --dpdk build dir
         job.json      { "replay": {port: pcap}, 
                         "preload": {port: pcap}, 
@@ -17,7 +17,7 @@
                 "drops": {...}, 
                 "preload_rx": {port: n}} or {"error": msg}
 
-Replay ports are pcap vdevs that loop infinite over the input pcap.
+Replay ports are pcap vdevs that loop infinitely over the input pcap.
 Preload ports are pcap vdevs that replay their pcap once.
 There are no output pcaps, so all output is dropped.
 Output ports are opened with no pcap, just so the packet goes 
