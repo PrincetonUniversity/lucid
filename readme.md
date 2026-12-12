@@ -8,8 +8,13 @@ Lucid is also a research language to explore new language and compiler features 
 
 Lucid also has an interpreter that defines the intended semantics of the language, a C backend that lets you run the same code on both a line-rate switch and a server, and a many node simulator (in the interpreter), for testing larger scale programs. There is also a Dafny frontend for Lucid, [VeriLucid](https://github.com/PrincetonUniversity/verilucid), that allows you to write verifiable network programs in Dafny and then compile them to Lucid. 
 
-## Getting Started
+## Major updates
 
+- 12/2026[C Compiler](https://github.com/PrincetonUniversity/lucid/tree/main/docs/release-notes/26.6.c-refactor.md). Major overhaul of the Lucid-to-C compiler, which is now functionally complete and produces working (but not yet optimized) DPDK-C programs. 
+
+- 9/2026 [Interpreter improvements](https://github.com/PrincetonUniversity/lucid/tree/main/docs/release-notes/26.2.interp-io.md). Added support for raw-socket input to the interpreter, improvements to its topology configuration, and a significant refactoring of the interpreter's core code.
+
+## Getting Started
 
 The best way to get started with Lucid is to compile it from source (instructions below), download the ([Visual Studio syntax highlighting extension](https://github.com/benherber/Lucid-DPT-VSCode-Extension)), and then follow the [tutorials](https://github.com/PrincetonUniversity/lucid/tree/main/tutorials/readme.md). 
 
