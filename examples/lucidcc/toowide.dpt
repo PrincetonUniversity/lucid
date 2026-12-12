@@ -1,0 +1,7 @@
+// LUCIDCC_REJECT: wider than 64 bits
+// lucidcc rejects integer types wider than 64 bits.
+packet event pkt(int<72> a, Payload.t pl);
+
+handle pkt(int<72> a, Payload.t pl) {
+    generate_port(ingress_port, pkt(a + 1, pl));
+}

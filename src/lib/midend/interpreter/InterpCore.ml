@@ -517,7 +517,7 @@ let rec interp_statement st hdl_sort locals s =
           {event with eserialized = false} (* background events stay as events *)
         | EPacket -> InterpDeparsing.serialize_packet_event event
       in
-      InterpSwitch.emit st (FromEgress (port, event_val));
+      InterpSwitch.emit st (FromEgress (port, event_val, event));
       locals
     )
     | HControl -> (error "control events are not implemented")
@@ -631,7 +631,8 @@ let _interp_dglobal (st : InterpSwitch.state) id ty e =
 
 let interp_dglobal (st : InterpSwitch.state) id ty e =
   match e.e with
-  | ECall(cid, args, _) when (Cid.names cid) = ["Table"; "create"] -> (
+  | ECall(cid, args, _) when (Cid.names cid) = ["Table"; "create"] 
+                          || (Cid.names cid) = ["TernaryTable"; "create"] -> (
     (* eval the args *)
     let arg_ivals = List.map (fun e -> interp_exp st Env.empty e) args in
     (* construct the value *)

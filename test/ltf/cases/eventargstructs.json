@@ -1,0 +1,8 @@
+{
+  "comment": "Packet event carrying a record argument passed through a table lookup.",
+  "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
+  "events": [
+    {"type": "packet", "bytes": "00000001000000025041594c4f41442d44415441", "locations": ["0:1"], "timestamp": 0},
+    {"type": "packet", "bytes": "deadbeef000000075041594c4f41442d44415441", "locations": ["0:1"], "timestamp": 1000000}
+  ]
+}

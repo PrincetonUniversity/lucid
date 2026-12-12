@@ -39,7 +39,7 @@ The most important part of an interpreter specification file is the list of inpu
 
 #### Usage
 
-Finally, run the program with `make interp`. Or, if you're using docker, `make interp_docker`
+Finally, run the program with `make interp`.
 
 **Expected output**
 

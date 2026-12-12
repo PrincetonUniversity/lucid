@@ -1,0 +1,137 @@
+dpt: Simulating...
+dpt: Using random seed: 1
+
+t=5000: Parsing packet 08000000010008000000010108004500001400000000400063e80a0001010a000202 at switch 0, port 1
+t=5000: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,20,0,0,0,64,0,25576,167772417,167772674,) at switch 0, port 1
+sw 0 port 1 -> 2 : ipv4 dst=167772674 ttl=63
+t=5200: Parsing packet 08000000010008000000010108004500001400000000400063e80a0001010a000202 at switch 0, port 1
+t=5200: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,20,0,0,0,64,0,25576,167772417,167772674,) at switch 0, port 1
+sw 0 port 1 -> 2 : ipv4 dst=167772674 ttl=63
+t=5400: Parsing packet 08000000010008000000010108004500001400000000400063e80a0001010a000202 at switch 0, port 1
+t=5400: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,20,0,0,0,64,0,25576,167772417,167772674,) at switch 0, port 1
+sw 0 port 1 -> 2 : ipv4 dst=167772674 ttl=63
+t=5600: Handling event probe(2,0,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0) at switch 0, port 1
+sw 0 port 1 -> 2 : probe push (route_left=1 data=1 bc=3 lt=0 now=5600)
+t=5600: Parsing packet 080000000200080000000100080045000014000000003f0064e80a0001010a000202 at switch 1, port 2
+t=5600: Handling packet event ipv4_pkt(8796093022720,8796093022464,2048,4,5,0,20,0,0,0,63,0,25832,167772417,167772674,) at switch 1, port 2
+sw 1 port 2 -> 1 : ipv4 dst=167772674 ttl=62
+t=5800: Parsing packet 080000000200080000000100080045000014000000003f0064e80a0001010a000202 at switch 1, port 2
+t=5800: Handling packet event ipv4_pkt(8796093022720,8796093022464,2048,4,5,0,20,0,0,0,63,0,25832,167772417,167772674,) at switch 1, port 2
+sw 1 port 2 -> 1 : ipv4 dst=167772674 ttl=62
+t=6000: Parsing packet 080000000200080000000100080045000014000000003f0064e80a0001010a000202 at switch 1, port 2
+t=6000: Handling packet event ipv4_pkt(8796093022720,8796093022464,2048,4,5,0,20,0,0,0,63,0,25832,167772417,167772674,) at switch 1, port 2
+sw 1 port 2 -> 1 : ipv4 dst=167772674 ttl=62
+t=6100: Parsing packet 08000000010008000000010108004500001400000000400063e80a0001010a000202 at switch 0, port 1
+t=6100: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,20,0,0,0,64,0,25576,167772417,167772674,) at switch 0, port 1
+sw 0 port 1 -> 2 : ipv4 dst=167772674 ttl=63
+t=6200: Handling event probe(1,1,1,0,0,0,0,0,0,0,2,0,0,0,3,0,0,0,0,0,0,0,5600,0,0,0) at switch 1, port 2
+sw 1 port 2 -> 1 : probe push (route_left=0 data=2 bc=3 lt=0 now=6200)
+sw 1 : probe DONE, n_data=2 (most-recent-first)
+  hop[0]: sw=1 port=1 byte_cnt=3 cur=6200 last=0
+  hop[1]: sw=0 port=2 byte_cnt=3 cur=5600 last=0
+t=6300: Parsing packet 08000000010008000000010108004500001400000000400063e80a0001010a000202 at switch 0, port 1
+t=6300: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,20,0,0,0,64,0,25576,167772417,167772674,) at switch 0, port 1
+sw 0 port 1 -> 2 : ipv4 dst=167772674 ttl=63
+t=6500: Handling event probe(2,0,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0) at switch 0, port 1
+sw 0 port 1 -> 2 : probe push (route_left=1 data=1 bc=2 lt=5600 now=6500)
+t=6700: Parsing packet 080000000200080000000100080045000014000000003f0064e80a0001010a000202 at switch 1, port 2
+t=6700: Handling packet event ipv4_pkt(8796093022720,8796093022464,2048,4,5,0,20,0,0,0,63,0,25832,167772417,167772674,) at switch 1, port 2
+sw 1 port 2 -> 1 : ipv4 dst=167772674 ttl=62
+t=6900: Parsing packet 080000000200080000000100080045000014000000003f0064e80a0001010a000202 at switch 1, port 2
+t=6900: Handling packet event ipv4_pkt(8796093022720,8796093022464,2048,4,5,0,20,0,0,0,63,0,25832,167772417,167772674,) at switch 1, port 2
+sw 1 port 2 -> 1 : ipv4 dst=167772674 ttl=62
+t=7000: Handling event probe(3,0,3,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0) at switch 0, port 1
+sw 0 port 1 -> 3 : probe push (route_left=2 data=1 bc=0 lt=0 now=7000)
+t=7100: Handling event probe(1,1,1,0,0,0,0,0,0,0,2,0,0,0,2,0,0,0,5600,0,0,0,6500,0,0,0) at switch 1, port 2
+sw 1 port 2 -> 1 : probe push (route_left=0 data=2 bc=2 lt=6200 now=7100)
+sw 1 : probe DONE, n_data=2 (most-recent-first)
+  hop[0]: sw=1 port=1 byte_cnt=2 cur=7100 last=6200
+  hop[1]: sw=0 port=2 byte_cnt=2 cur=6500 last=5600
+t=7600: Handling event probe(2,1,3,1,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,7000,0,0,0) at switch 2, port 2
+sw 2 port 2 -> 3 : probe push (route_left=1 data=2 bc=0 lt=0 now=7600)
+t=8200: Handling event probe(1,2,1,0,0,0,2,0,0,0,3,3,0,0,0,0,0,0,0,0,0,0,7600,7000,0,0) at switch 1, port 3
+sw 1 port 3 -> 1 : probe push (route_left=0 data=3 bc=0 lt=7100 now=8200)
+sw 1 : probe DONE, n_data=3 (most-recent-first)
+  hop[0]: sw=1 port=1 byte_cnt=0 cur=8200 last=7100
+  hop[1]: sw=2 port=3 byte_cnt=0 cur=7600 last=0
+  hop[2]: sw=0 port=3 byte_cnt=0 cur=7000 last=0
+dpt: Final State:
+
+Switch 0 : {
+
+ Pipeline : [
+    ipv4_lpm(0) :[
+  {key: ((167772417,4294967295)); action: ipv4_forward(8796093022465,1)}
+  {key: ((167772674,4294967295)); action: ipv4_forward(8796093022720,2)}
+  {key: ((167772931,4294967295)); action: ipv4_forward(8796093022976,3)}
+  {default_action: ipv4_drop(0,0);}
+]
+    byte_cnt_reg(1) : [0u32; 0u32; 0u32; 0u32; 0u32; 0u32; 0u32; 0u32]
+    last_time_reg(2) : [0u32; 0u32; 6500u32; 7000u32; 0u32; 0u32; 0u32; 0u32]
+  ]
+
+ Events :   [ ]
+
+ Exits :    [ ]
+
+ Drops :    [ ]
+
+ packet events handled: 5
+ total events handled: 8
+
+}
+Switch 1 : {
+
+ Pipeline : [
+    ipv4_lpm(0) :[
+  {key: ((167772417,4294967295)); action: ipv4_forward(8796093022464,2)}
+  {key: ((167772674,4294967295)); action: ipv4_forward(8796093022722,1)}
+  {key: ((167772931,4294967295)); action: ipv4_forward(8796093022976,3)}
+  {default_action: ipv4_drop(0,0);}
+]
+    byte_cnt_reg(1) : [0u32; 0u32; 0u32; 0u32; 0u32; 0u32; 0u32; 0u32]
+    last_time_reg(2) : [0u32; 8200u32; 0u32; 0u32; 0u32; 0u32; 0u32; 0u32]
+  ]
+
+ Events :   [ ]
+
+ Exits :    [
+    bytes(080000000202080000000200080045000014000000003e0065e80a0001010a000202) at port 1, t=6200
+    bytes(080000000202080000000200080045000014000000003e0065e80a0001010a000202) at port 1, t=6400
+    bytes(080000000202080000000200080045000014000000003e0065e80a0001010a000202) at port 1, t=6600
+    probe(0,2,0,0,0,0,1,0,0,0,1,2,0,0,3,3,0,0,0,0,0,0,6200,5600,0,0) at port 1, t=6800
+    bytes(080000000202080000000200080045000014000000003e0065e80a0001010a000202) at port 1, t=7300
+    bytes(080000000202080000000200080045000014000000003e0065e80a0001010a000202) at port 1, t=7500
+    probe(0,2,0,0,0,0,1,0,0,0,1,2,0,0,2,2,0,0,6200,5600,0,0,7100,6500,0,0) at port 1, t=7700
+    probe(0,3,0,0,0,0,1,2,0,0,1,3,3,0,0,0,0,0,7100,0,0,0,8200,7600,7000,0) at port 1, t=8800
+  ]
+
+ Drops :    [ ]
+
+ packet events handled: 5
+ total events handled: 8
+
+}
+Switch 2 : {
+
+ Pipeline : [
+    ipv4_lpm(0) :[
+  {key: ((167772417,4294967295)); action: ipv4_forward(8796093022464,2)}
+  {key: ((167772674,4294967295)); action: ipv4_forward(8796093022720,3)}
+  {key: ((167772931,4294967295)); action: ipv4_forward(8796093022979,1)}
+  {default_action: ipv4_drop(0,0);}
+]
+    byte_cnt_reg(1) : [0u32; 0u32; 0u32; 0u32; 0u32; 0u32; 0u32; 0u32]
+    last_time_reg(2) : [0u32; 0u32; 0u32; 7600u32; 0u32; 0u32; 0u32; 0u32]
+  ]
+
+ Events :   [ ]
+
+ Exits :    [ ]
+
+ Drops :    [ ]
+
+ packet events handled: 0
+ total events handled: 1
+
+}

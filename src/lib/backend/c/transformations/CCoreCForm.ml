@@ -1,54 +1,26 @@
-(* a few small passes to get the program into a form 
-   that is compatible with C.
-   - convert match statements to if statements
-   - pull record and union expressions out of 
-     non-local-declaration statements     
+(* Small lowering passes to put CCore into C-compatible form:
+   - normalize_matches: convert multi-arg / ternary matches to if-chains
+   - eliminate_tuple_assigns: unpack tuple local/assign statements
+   - name_types: replace anonymous struct/record types with existing typedefs
+   - normalize_struct_inits: hoist record/tuple/list literals into locals
+   - delete_empty_tuples: strip zero-element tuples
+   - declare_tuples: emit typedefs for remaining tuple types
 *)
 open CCoreSyntax
 open CCoreExceptions
 open CCoreTransformers
 
+
 (* Convert match statements to if statements *)
-let bitstring_to_maskedint (bs : int list) : int*int = 
-  let to_val_and_mask bit = 
-    match bit with 
-    | 0    -> (0, 1) (* val: 0, mask 1 *) 
-    | 1    -> (1, 1) (* val: 1, mask 1 *) 
-    | -1  -> (0, 0) (* val: 0, mask :0 *)
-    | _ -> err "invalid bitstring bit"
-  in
-  let rec bitstring_to_int bits =  
-    match bits with 
-      | [] -> 0
-      | hd::tl ->
-        (Int.shift_left hd (List.length tl)) + (bitstring_to_int tl)
-  in      
-  let vbits, mbits = List.map to_val_and_mask bs |> List.split in 
-  bitstring_to_int vbits, bitstring_to_int mbits
-;;
-
-let tbit_to_tint ty = 
-  match ty.raw_ty with 
-  | TBits{len} -> tint len
-  | _ -> ty
-;;
-
-
 let to_bool_atom (e,p) = 
   match p with 
-    | PVal {v=VBits{ternary=true; bits;};} -> 
-        let value, mask = bitstring_to_maskedint bits in
-        let value = vint value (List.length bits) in
-        let mask = vint mask (List.length bits) in
-        let rhs = eop BitAnd [eval value; eval mask] in
-        let lhs = eop BitAnd [e; eval mask] in
-        Some(eop Eq [lhs; rhs])
-    | PVal {v=VBits{ternary=false; bits;};} ->
-        let value = (bitstring_to_maskedint bits |> fst |> vint) (List.length bits) in
-        Some(eop Eq [e; eval value])
+    | PMask{value; mask; width} ->
+        (* (e & mask) == value; value's wildcard bits are 0 by construction *)
+        let lhs = eop BitAnd [e; eval (vint mask width)] in
+        Some(eop Eq [lhs; eval (vint value width)])
     | PVal v -> Some(eop Eq [e; eval v])
     | PWild _ -> None (* no constraint *)
-    | PEvent _ -> err "events must be eliminated before matches"
+    | PVariant _ -> err "events must be eliminated before matches"
 ;;
 let eand_list terms = 
   match terms with 
@@ -76,28 +48,16 @@ let rec match_to_if exps branches =
     sif econd stmt else_stmt
 ;;
 
-
-
-let has_ternary_bits branches = 
-  let v = 
-    object 
-    inherit [_] s_iter as super
-    val mutable has_ternary_bits = false
-    method has_ternary_bits = has_ternary_bits
-    method! visit_TBits () is_tern _ = 
-      if is_tern then has_ternary_bits <- true
-    end
-  in
-  List.iter (v#visit_branch ()) branches;
-  v#has_ternary_bits
+let has_pmask branches =
+  List.exists
+    (fun (pats, _) -> List.exists (function PMask _ -> true | _ -> false) pats)
+    branches
 ;;
 
 let transform_match stmt = 
   match stmt.s with 
-  | SMatch([exp], _) when is_tenum exp.ety -> stmt
   (* a match on a single integer is just a switch, as long as no ternary patterns are used *)
-  | SMatch([exp], branches) when ((is_tint exp.ety) && (not@@has_ternary_bits branches)) ->
-    CCoreTransformers.subst_ty#visit_statement tbit_to_tint stmt
+  | SMatch([exp], branches) when ((is_tint exp.ety) && (not@@has_pmask branches)) -> stmt
   | SMatch(es, branches) -> match_to_if es branches
   | _ -> stmt
 ;;
@@ -105,19 +65,31 @@ let normalize_matches decls =
   CCoreTransformers.subst_statement#visit_decls transform_match decls
 ;;
 
-
-(* ensure that record, union, and tuple expressions only appear in declarations *)
-let is_initializer exp = match exp.e with 
-  | EUnion _ -> true 
+(* ensure that record, union, tuple, and list expressions only appear in declarations *)
+let is_initializer exp = match exp.e with
   | ERecord _ -> true
   | ETuple _ -> true
-  | EVal({v=VUnion _}) -> true
-  | EVal({v=VRecord _}) -> true
-  | EVal({v=VTuple _}) -> true
+  | EList _ -> true
   | _ -> false
 ;;
-let normalize_struct_inits decls = 
-  let v = object 
+(* Give container types names *)
+let name_types decls =
+  let ty_defs = List.filter_map
+    (fun d -> match d.d with DTy(cid, Some ty) -> Some (ty, cid) | _ -> None) decls
+  in
+  let name_ty ty = match List.find_opt (fun (def, _) -> equiv_tys def ty) ty_defs with
+    | Some (def, cid) -> tabstract_cid cid def
+    | None -> ty
+  in
+  List.map
+    (fun decl -> match decl.d with
+      | DTy(_, Some _) -> decl
+      | _ -> subst_ty#visit_decl name_ty decl)
+    decls
+;;
+
+let normalize_struct_inits decls =
+  let v = object
     (* new statements that must be added before the current one *)
     val mutable new_stmts = []
     inherit [_] s_map as super
@@ -174,7 +146,41 @@ let normalize_struct_inits decls =
 ;;
 
 
-let delete_empty_tuples decls = 
+(* Unpack multi-assignments
+     (a, b) = (x, y)        ->  a = x; b = y;                         (literal: split directly)
+     (a, b) = lookup(...)   ->  tup t = lookup(...); a = t._0; b = t._1;  (call: temp + project)
+*)
+let eliminate_tuple_assigns decls =
+  (* unpack rhs into the given per-component binders (one statement each) *)
+  let unpack binders rhs =
+    match rhs.e with
+    | ETuple es when List.length es = List.length binders ->
+      stmts (List.map2 (fun bind e -> bind e) binders es)
+    | _ ->
+      let comp_tys = extract_ttuple rhs.ety in
+      let tmp = Cid.id (Id.fresh_name "tup") in
+      let tmpv = evar tmp rhs.ety in
+      let projs = List.mapi (fun i cty -> { (tmpv /.@ i) with ety = cty }) comp_tys in
+      stmts (slocal tmp rhs.ety rhs :: List.map2 (fun bind p -> bind p) binders projs)
+  in
+  let v = object
+    inherit [_] s_map as super
+    method! visit_statement () stmt =
+      let stmt = super#visit_statement () stmt in
+      match stmt.s with
+      | SAssign(OTupleLocal(ids, tys), rhs) ->
+        let binders = List.map2 (fun id ty -> fun v -> slocal id ty v) ids tys in
+        unpack binders rhs
+      | SAssign(OTupleAssign(lexps), rhs) ->
+        let binders = List.map (fun lexp -> fun v -> sassign_exp lexp v) lexps in
+        unpack binders rhs
+      | _ -> stmt
+  end
+  in
+  v#visit_decls () decls
+;;
+
+let delete_empty_tuples decls =
   (* remove everything relating to empty tuples. 
       - type and variable declarations
       - SAssigns with rhs : ()
@@ -184,8 +190,8 @@ let delete_empty_tuples decls =
   let rec is_empty_tuple ty = 
     match ty.raw_ty with 
     | TTuple([]) -> true
-    | TPtr(ty, _) -> is_empty_tuple ty
-    | TAbstract(_, ty) -> is_empty_tuple ty
+    | TPtr(ty) -> is_empty_tuple ty
+    | TName(_, def_opt) -> (match def_opt with Some d -> is_empty_tuple d | None -> false)
     | _ -> false
   in
   let v = object 
@@ -206,24 +212,10 @@ let delete_empty_tuples decls =
       let tys = List.map (super#visit_ty ()) tys in
       let tys = List.filter (fun ty -> not (is_empty_tuple ty)) tys in
       TTuple(tys)
-    method! visit_VRecord () ids vs = 
-      let vs = List.map (super#visit_value ()) vs in
-      let id_vs = List.combine ids vs in
-      let id_vs = List.filter (fun (_, v) -> not (is_empty_tuple v.vty)) id_vs in
-      let ids, vs = List.split id_vs in
-      VRecord(ids, vs)
-    method! visit_VTuple () vs = 
-      let vs = List.map (super#visit_value ()) vs in
-      let vs = List.filter (fun v -> not (is_empty_tuple v.vty)) vs in
-      VTuple(vs)
-    method! visit_func_ty () func_ty = 
+    method! visit_func_ty () func_ty =
       let func_ty = super#visit_func_ty () func_ty in
       let arg_tys = List.filter (fun ty -> not (is_empty_tuple ty)) func_ty.arg_tys in
       {func_ty with arg_tys}
-    method! visit_vevent () vevent = 
-      let evdata = List.map (super#visit_value ()) vevent.evdata in
-      let evdata = List.filter (fun v -> not (is_empty_tuple v.vty)) evdata in
-      super#visit_vevent () {vevent with evdata}
     method! visit_ERecord () ids es = 
       let es = List.map (super#visit_exp ()) es in
       let id_es = List.combine ids es in
@@ -290,8 +282,7 @@ let delete_empty_tuples decls =
 
 let declare_tuples decls =
   (* replace tuple types with named tuple types *)
-  let v = object 
-    (* new statements that must be added before the current one *)
+  let v = object
     val mutable tuple_tys = []
     val mutable tnum = 0
     inherit [_] s_map as super

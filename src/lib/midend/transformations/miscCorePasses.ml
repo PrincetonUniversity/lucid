@@ -82,32 +82,7 @@ let pack_hash_args =
   end
 ;;
 
-(* assign a number to each event *)
-let set_event_nums decls =
-  let event_nums = List.filter_map 
-    (fun decl -> match decl.d with
-      | DEvent(_, nopt, _, _) -> nopt
-      | _ -> None)
-    decls
-  in
-  let rec set_event_nums' num decls = 
-    if (List.exists (fun v -> v = num) event_nums)
-    then set_event_nums' (num+1) decls
-    else 
-      match decls with
-      | [] -> []
-      | decl::decls -> (
-        match decl.d with
-        | DEvent(a, None, b, c) -> 
-          {decl with d = DEvent(a, Some(num), b, c)}::(set_event_nums' (num+1) decls)
-        | _ -> decl::(set_event_nums' num decls)
-      )
-  in
-  set_event_nums' 1 decls
-;;
-
-
-let warn str = 
+let warn str =
   Console.show_message str ANSITerminal.Yellow "Unsupported feature"
 ;;
 
@@ -151,9 +126,10 @@ let implicit_payloads ds =
       method! visit_DEvent () (id, nopt, esort, params) = 
         let params = List.filter (fun (_, ty) -> not (is_payload ty)) params in
         DEvent(id, nopt, esort, params)
-      method! visit_DHandler () id hdl_sort (params, stmt) = 
+      method! visit_DHandler () id hdl_sort (params, stmt) =
         let params = List.filter (fun (_, ty) -> not (is_payload ty)) params in
-        DHandler(id, hdl_sort, (params, stmt))
+        (* recurse into body so stripped payload params are also removed from generate calls *)
+        super#visit_DHandler () id hdl_sort (params, stmt)
       method! visit_exp () exp =
         let exp = super#visit_exp () exp in
         match exp.ety.raw_ty, exp.e with
@@ -163,6 +139,16 @@ let implicit_payloads ds =
         | _ -> exp
     end
   in
-  v#visit_decls () ds
-  (* ds *)
+
+  let payload_event_names =
+    let is_payload (ty : CoreSyntax.ty) = match ty.raw_ty with
+      | CoreSyntax.TName(cid, _) -> Cid.equal cid Payloads.t_id
+      | _ -> false
+    in
+    List.filter_map (fun (d : CoreSyntax.decl) -> match d.d with
+      | CoreSyntax.DEvent(id, _, _, params) when List.exists (fun (_, ty) -> is_payload ty) params -> Some (fst id)
+      | _ -> None)
+      ds
+  in  
+  payload_event_names, v#visit_decls () ds
 ;;

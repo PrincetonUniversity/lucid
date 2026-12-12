@@ -22,23 +22,21 @@ RUN apt-get update && apt-get install -y \
 RUN echo "ubuntu ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/ubuntu \
     && chmod 0440 /etc/sudoers.d/ubuntu
 
-# ---- DPDK 24.03 (dev only: net/pcap + net/af_packet PMDs; amd64 images only) ----
-# To build the full driver set instead, drop the `-Denable_drivers=...` flag
-# ISA is set to westmere (SSE4.2, no AVX) so amd64 images also run under
-# Rosetta/qemu on macos arm64; remove for better performance on real x86 hosts
-ARG TARGETARCH
-RUN if [ "$TARGETARCH" = "amd64" ]; then \
-      wget -q https://fast.dpdk.org/rel/dpdk-24.03.tar.xz \
-      && tar -xJf dpdk-24.03.tar.xz && rm dpdk-24.03.tar.xz \
-      && cd dpdk-24.03 \
-      && meson setup build -Denable_drivers=net/pcap,net/af_packet -Dtests=false -Dcpu_instruction_set=westmere \
-      && ninja -C build \
-      && meson install -C build \
-      && ldconfig \
-      && cd .. && rm -rf dpdk-24.03; \
-    else \
-      echo "TARGETARCH=$TARGETARCH: skipping DPDK build"; \
-    fi
+# ---- DPDK 24.03, for running lucidcc --dpdk programs (tests and benchmarks) ----
+# To build the full driver set instead, drop `-Denable_drivers=...`
+# `-Dplatform=generic` for portability, remove for improved performance
+RUN wget -q https://fast.dpdk.org/rel/dpdk-24.03.tar.xz \
+    && tar -xJf dpdk-24.03.tar.xz && rm dpdk-24.03.tar.xz \
+    && cd dpdk-24.03 \
+    && meson setup build \
+        -Dplatform=generic \
+        -Denable_drivers=bus/vdev,bus/pci,mempool/ring,net/pcap,net/af_packet,net/tap \
+        -Denable_apps=dumpcap -Dtests=false -Dexamples= \
+    && ninja -C build \
+    && meson install -C build \
+    && ldconfig \
+    && cd .. && rm -rf dpdk-24.03
+RUN pkg-config --modversion libdpdk
 
 # ---- user setup ----
 USER ubuntu
@@ -59,12 +57,15 @@ RUN opam install -y --confirm-level=unsafe-yes \
         odoc integers "batteries=3.5.1" ounit ANSITerminal menhir \
         ppx_deriving ppx_string_interpolation zarith visitors fileutils \
         ppx_import "core<=v0.14.1" "dune=3.15.3" ocamlgraph angstrom \
-        "yojson=2.2.2" pyml pprint z3 "pp<=1.2.0" "cstruct=6.2.0" "ppx_cstruct=6.2.0"
+        "yojson=2.2.2" pyml pprint "z3=4.13.3" "pp<=1.2.0" "cstruct=6.2.0" "ppx_cstruct=6.2.0"
 
 # 5b. editor tooling: LSP + formatter (ocamlformat pinned to match .ocamlformat).
 # Pre-installing these stops the VSCode OCaml Platform extension from trying to
 # install them into the switch on first attach.
 RUN opam install -y --confirm-level=unsafe-yes \
         ocaml-lsp-server "ocamlformat=0.19.0"
+
+# 6. let git work in a mounted repo owned by a different user id
+RUN git config --global --add safe.directory '*'
 
 CMD ["bash"]

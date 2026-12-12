@@ -1,0 +1,7 @@
+// Ethernet reflector: swaps source and destination MACs and sends the packet
+// back out its ingress port.
+packet event ethpkt(int<48> dst, int<48> src, int<16> ety, Payload.t pl);
+
+handle ethpkt(int<48> dst, int<48> src, int<16> ety, Payload.t pl) {
+    generate_port(ingress_port, ethpkt(src, dst, ety, pl));
+}

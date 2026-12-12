@@ -274,8 +274,19 @@ let execute_main_parser print_log swidx port (nst: network_state) (pkt_ev : (Cor
 let execute_control swidx (nst : network_state) (ctl_ev : control_val) =
   (* construst a helper to install the table entry, as InterpControl 
      can't call back up to InterpCore *)
-  let do_tbl_install tbl_cid (cmd : entry_install_cmd) =
+  let do_tbl_install ternary tbl_cid (cmd : entry_install_cmd) =
     let etbl = exp (EVar tbl_cid) (ty@@TBool) in
+    (* a Table.install command is for a Table, 
+       a TernaryTable.install command is for a TernaryTable *)
+    let tbl_v = InterpCore.interp_exp nst.(swidx) Env.empty etbl |> extract_ival in
+    let tbl_is_ternary = match tbl_v.vty.raw_ty with 
+      | TName(ty_cid, _) -> Cid.equals ty_cid TernaryTables.t_id
+      | _ -> false
+    in
+    if (ternary && not tbl_is_ternary) 
+    then error "a TernaryTable.install command can only install into a TernaryTable";
+    if (tbl_is_ternary && not ternary) 
+    then error "a Table.install command can only install into a Table (use TernaryTable.install)";
     let ekey = exp 
       (ETuple(cmd.imatch)) 
       (ty@@TTuple(List.map (fun exp -> exp.ety.raw_ty) cmd.imatch) ) in
@@ -289,8 +300,14 @@ let execute_control swidx (nst : network_state) (ctl_ev : control_val) =
     let eaction_constr_args = exp
       (ETuple(cmd.iargs))
       (ty@@TTuple(List.map (fun exp -> exp.ety.raw_ty) cmd.iargs)) in
-    let eargs = [etbl; ekey; emask; eaction_constr; eaction_constr_args] in
-    let ecall = C.exp (ECall(Cid.create ["Table"; "install_ternary"],eargs, false)) (ty TBool) in
+    let fcid, eargs = 
+      if ternary
+      then Cid.create ["TernaryTable"; "install"], 
+        [etbl; ekey; emask; C.vint_exp cmd.iprio 32; eaction_constr; eaction_constr_args]
+      else Cid.create ["Table"; "install"], 
+        [etbl; ekey; eaction_constr; eaction_constr_args]
+    in
+    let ecall = C.exp (ECall(fcid, eargs, false)) (ty TBool) in
     InterpCore.interp_exp nst.(swidx) Env.empty ecall
   in
   InterpControl.handle_control 
@@ -388,7 +405,9 @@ let rec execute_sim_step idx nst =
         nst)
       else nst
     in
-    if !(nst.(idx).global_time) > nst.(idx).config.max_time
+    (* a max_time of -1 means no limit *)
+    let max_time = nst.(idx).config.max_time in
+    if max_time > -1 && !(nst.(idx).global_time) > max_time
       then nst
       else (
         (* run any control events *)

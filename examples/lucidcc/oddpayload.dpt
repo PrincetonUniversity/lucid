@@ -1,0 +1,18 @@
+// LUCIDCC_REJECT: byte boundary
+// Skips 3 bits before Payload.parse(pkt), so the payload doesn't start on a
+// byte boundary. lucidcc tracks payload offsets in bytes and must reject this.
+packet event oddtail(int<48> dst, int<48> src, int<16> ety, Payload.t pl) {
+  generate_port(ingress_port, this);
+}
+
+parser main(bitstring pkt) {
+  int<48> d = read(pkt);
+  int<48> s = read(pkt);
+  int<16> t = read(pkt);
+  match t with
+  | LUCID_ETHERTY -> { do_lucid_parsing(pkt); }
+  | _ -> {
+    skip(int<3>, pkt);
+    generate oddtail(d, s, t, Payload.parse(pkt));
+  }
+}

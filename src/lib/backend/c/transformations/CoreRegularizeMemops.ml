@@ -1,23 +1,12 @@
-(* 
-  Regularize memops. 
+(*
+  Regularize memops.
     Convert all Array.set/get/update calls to Array.update_complex.
-    Convert conditional return statements os they can be executed in parallel.
-*) 
+    Convert conditional return statements so they can be executed in parallel.
+*)
 open InterpHelpers
 open CoreSyntax
-(* open TofinoCore *)
 module CS = CoreSyntax
 module C = TofinoCore
-
-
-(* let pad_complex_params cell_size exps = 
-  let npad = 5 - (CL.length exps) in
-  exps
-  @(List.init 
-    npad 
-    (fun _ -> (CS.default_vint cell_size |> value_to_exp))
-  )
-;; *)
 
 (* convert a pair of memops in an array.update/getm/setm call into a complex memop *)
 let to_complex_memop get_memop_opt set_memop_opt =
@@ -144,12 +133,6 @@ let to_complex_memop get_memop_opt set_memop_opt =
     error "[to_complex_memop] nothing to do -- got neither a set nor get memop"
 ;;
 
-(* let memop_size ememop =
-  match ememop.ety.raw_ty with 
-    | TMemop(_, Sz (size)) -> size
-    | _ -> error "[regularize_array_calls] memop argument is not a memop expression."
-;; *)
-
 (* we only want to make 1 memop for get and set *)
 let suffixed_id id_suffix s = Id.create (s^id_suffix) ;;
 let get_memop ty = 
@@ -161,10 +144,12 @@ let get_memop ty =
   let fname = (suffixed_id id_suffix) in
   let cell_ty = ty in 
   let mem_val_id =  fname "mem_val" in
+  (* two distinct padding-param names (the printer drops the disambiguating id
+     number, so identical names would collide as duplicate C parameters) *)
   let complex_params = [
     (mem_val_id, cell_ty);
-    (fname "unused", cell_ty);                 
-    (fname "unused", cell_ty);                  
+    (fname "unused1", cell_ty);
+    (fname "unused2", cell_ty);
   ]
   in             
   let complex_body = MBComplex{
@@ -487,9 +472,8 @@ let rec regularize_memop_conditions tds =
             let new_mo = {mo with mbody=new_mbody;} in 
             let new_td = {td with d=DMemop(new_mo)} in 
             new_td::(regularize_memop_conditions tds)
-          | _ -> 
+          | _ ->
             error "[regularize_memop_conditions] all memops must be complex by this point."
-           (* td::(regularize_memop_conditions tds) *)
       )
       | _ -> td::(regularize_memop_conditions tds)
   )

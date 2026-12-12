@@ -1,0 +1,12 @@
+// Delayed generates: each ping(x) sends out(100 + x) immediately, schedules
+// out(x) after 2.5 ms, and recirculates ping(x + 1) after 1 ms (up to x = 2).
+event ping(int<32> x);
+event out(int<32> x);
+
+handle ping(int<32> x) {
+    generate_port(1, out(100 + x));
+    generate_port(1, Event.delay(out(x), 2500000));
+    if (x < 2) {
+        generate(Event.delay(ping(x + 1), 1000000));
+    }
+}

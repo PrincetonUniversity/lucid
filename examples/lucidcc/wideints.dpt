@@ -1,0 +1,13 @@
+// 62- and 63-bit counters: increments must wrap at their bit width, setting
+// the corresponding wrapped flag when the result is 0.
+packet event pkt(int<62> a, int<2> a_wrapped, int<63> b, int<1> b_wrapped, Payload.t pl);
+
+handle pkt(int<62> a, int<2> a_wrapped, int<63> b, int<1> b_wrapped, Payload.t pl) {
+    int<62> na = a + 1;
+    int<63> nb = b + 1;
+    int<2> wa = 0;
+    int<1> wb = 0;
+    if (na == 0) { wa = 1; }
+    if (nb == 0) { wb = 1; }
+    generate_port(ingress_port, pkt(na, wa, nb, wb, pl));
+}

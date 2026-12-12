@@ -1,0 +1,14 @@
+// Infinite self-recirculating tick() alongside regular pkt_in(x) traffic.
+// Tests that the driver interleaves recirculated events with new input packets
+// instead of starving pkt_in.
+event tick();
+event pkt_in(int x);
+event pkt_out(int x) { skip; }
+
+handle tick() {
+    generate tick();                // infinite self-recirc, produces no output
+}
+
+handle pkt_in(int x) {
+    generate_port(0, pkt_out(x));   // one output per input packet
+}

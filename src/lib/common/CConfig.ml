@@ -16,7 +16,7 @@ let c_cfg = {
   output = "";
   port_id_size = 32;
   switch_id_size = 32;
-  recirc_port = 0;
+  recirc_port = 196; (* as in the interpreter and the Tofino backend *)
   self_id_num = 0;
   driver = "lpcap";
   build_dir = None
@@ -26,18 +26,25 @@ let c_cfg = {
 let c_speclist = 
   let init_dpdk_config _ =
     c_cfg.driver <- "dpdk";
-    c_cfg.port_id_size <- 16;
-    c_cfg.switch_id_size <- 16;
+    (* 32-bit internal port/switch IDs, matching the other drivers; DPDK narrows at TX *)
+    c_cfg.port_id_size <- 32;
+    c_cfg.switch_id_size <- 32;
   in
   let init_lpcap_config _ =
     c_cfg.driver <- "lpcap";
     c_cfg.port_id_size <- 32;
     c_cfg.switch_id_size <- 32;
-  in  
+  in
+  let init_rawsock_config _ =
+    c_cfg.driver <- "rawsock";
+    c_cfg.port_id_size <- 32;
+    c_cfg.switch_id_size <- 32;
+  in
   [
     "-o", Arg.String (fun s -> c_cfg.output <- s), "Output filename.";
-    "--dpdk", Arg.Unit (init_dpdk_config), "Compile against dpdk library";    
-    "--lpcap", Arg.Unit (init_lpcap_config), "Compile against lpcap library";  
+    "--dpdk", Arg.Unit (init_dpdk_config), "Compile against dpdk library";
+    "--lpcap", Arg.Unit (init_lpcap_config), "Compile against lpcap library";
+    "--rawsock", Arg.Unit (init_rawsock_config), "Compile a raw-socket switch (runs on real interfaces, like lucidSwitch)";
     "--build", Arg.String (fun s -> c_cfg.build_dir <- Some(s)), "Output directory for build files. Overrides output filename.";
   ]
 ;;

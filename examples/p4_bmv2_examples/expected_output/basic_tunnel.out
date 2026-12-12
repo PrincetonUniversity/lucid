@@ -1,0 +1,113 @@
+dpt: Simulating...
+dpt: Using random seed: 1
+
+t=5000: Parsing packet 08000000010008000000011108004500001400000000400000000a0001010a000202 at switch 0, port 1
+t=5000: Handling packet event ipv4_pkt(8796093022464,8796093022481,2048,4,5,0,20,0,0,0,64,0,0,167772417,167772674,) at switch 0, port 1
+sw 0 port 1 : bad input csum (verify=25576) dst=167772674
+sw 0 port 1 -> 2 : ipv4 dst=167772674 ttl=63
+t=5600: Parsing packet 080000000200080000000100080045000014000000003f0064e80a0001010a000202 at switch 1, port 2
+t=5600: Handling packet event ipv4_pkt(8796093022720,8796093022464,2048,4,5,0,20,0,0,0,63,0,25832,167772417,167772674,) at switch 1, port 2
+sw 1 port 2 -> 1 : ipv4 dst=167772674 ttl=62
+t=8000: Parsing packet 08000000010008000000011108004500001400000000400062e70a0001010a000303 at switch 0, port 1
+t=8000: Handling packet event ipv4_pkt(8796093022464,8796093022481,2048,4,5,0,20,0,0,0,64,0,25319,167772417,167772931,) at switch 0, port 1
+sw 0 port 1 -> 3 : ipv4 dst=167772931 ttl=63
+t=8600: Parsing packet 080000000300080000000100080045000014000000003f0063e70a0001010a000303 at switch 2, port 2
+t=8600: Handling packet event ipv4_pkt(8796093022976,8796093022464,2048,4,5,0,20,0,0,0,63,0,25575,167772417,167772931,) at switch 2, port 2
+sw 2 port 2 -> 1 : ipv4 dst=167772931 ttl=62
+t=11000: Parsing packet 0800000001000800000001111212080000034500001400000000400000000a0001010a000303 at switch 0, port 1
+t=11000: Handling packet event tunnel_pkt(8796093022464,8796093022481,4626,2048,3,4,5,0,20,0,0,0,64,0,0,167772417,167772931,) at switch 0, port 1
+sw 0 port 1 -> 3 : tunnel dst_id=3
+t=11600: Parsing packet 0800000001000800000001111212080000034500001400000000400000000a0001010a000303 at switch 2, port 2
+t=11600: Handling packet event tunnel_pkt(8796093022464,8796093022481,4626,2048,3,4,5,0,20,0,0,0,64,0,0,167772417,167772931,) at switch 2, port 2
+sw 2 port 2 -> 1 : tunnel dst_id=3
+t=14000: Parsing packet 0800000001000800000001111212080000094500001400000000400000000a0001010a000303 at switch 0, port 1
+t=14000: Handling packet event tunnel_pkt(8796093022464,8796093022481,4626,2048,9,4,5,0,20,0,0,0,64,0,0,167772417,167772931,) at switch 0, port 1
+sw 0 port 1 : drop tunnel dst_id=9 (no route)
+dpt: Final State:
+
+Switch 0 : {
+
+ Pipeline : [
+    ipv4_lpm(0) :[
+  {key: ((167772417,4294967295)); action: ipv4_forward(8796093022481,1)}
+  {key: ((167772674,4294967295)); action: ipv4_forward(8796093022720,2)}
+  {key: ((167772931,4294967295)); action: ipv4_forward(8796093022976,3)}
+  {default_action: ipv4_drop(0,0);}
+]
+    myTunnel_exact(1) :[
+  {key: ((1,65535)); action: mytun_forward(1)}
+  {key: ((2,65535)); action: mytun_forward(2)}
+  {key: ((3,65535)); action: mytun_forward(3)}
+  {default_action: mytun_drop(0);}
+]
+  ]
+
+ Events :   [ ]
+
+ Exits :    [ ]
+
+ Drops :    [ ]
+
+ packet events handled: 4
+ total events handled: 4
+
+}
+Switch 1 : {
+
+ Pipeline : [
+    ipv4_lpm(0) :[
+  {key: ((167772417,4294967295)); action: ipv4_forward(8796093022464,2)}
+  {key: ((167772674,4294967295)); action: ipv4_forward(8796093022754,1)}
+  {key: ((167772931,4294967295)); action: ipv4_forward(8796093022976,3)}
+  {default_action: ipv4_drop(0,0);}
+]
+    myTunnel_exact(1) :[
+  {key: ((1,65535)); action: mytun_forward(2)}
+  {key: ((2,65535)); action: mytun_forward(1)}
+  {key: ((3,65535)); action: mytun_forward(3)}
+  {default_action: mytun_drop(0);}
+]
+  ]
+
+ Events :   [ ]
+
+ Exits :    [
+    bytes(080000000222080000000200080045000014000000003e0065e80a0001010a000202) at port 1, t=6200
+  ]
+
+ Drops :    [ ]
+
+ packet events handled: 1
+ total events handled: 1
+
+}
+Switch 2 : {
+
+ Pipeline : [
+    ipv4_lpm(0) :[
+  {key: ((167772417,4294967295)); action: ipv4_forward(8796093022464,2)}
+  {key: ((167772674,4294967295)); action: ipv4_forward(8796093022720,3)}
+  {key: ((167772931,4294967295)); action: ipv4_forward(8796093023027,1)}
+  {default_action: ipv4_drop(0,0);}
+]
+    myTunnel_exact(1) :[
+  {key: ((1,65535)); action: mytun_forward(2)}
+  {key: ((2,65535)); action: mytun_forward(3)}
+  {key: ((3,65535)); action: mytun_forward(1)}
+  {default_action: mytun_drop(0);}
+]
+  ]
+
+ Events :   [ ]
+
+ Exits :    [
+    bytes(080000000333080000000300080045000014000000003e0064e70a0001010a000303) at port 1, t=9200
+    bytes(0800000001000800000001111212080000034500001400000000400000000a0001010a000303) at port 1, t=12200
+  ]
+
+ Drops :    [ ]
+
+ packet events handled: 2
+ total events handled: 2
+
+}

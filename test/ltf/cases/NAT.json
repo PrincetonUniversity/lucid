@@ -1,0 +1,11 @@
+{
+  "comment": "NAT: inside packets install and reuse mappings; outside packets hit mapped ports and miss unmapped ones.",
+  "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
+  "events": [
+    {"name": "inside_packet", "args": ["0x0a000001", 1000], "locations": ["0:1"], "timestamp": 0},
+    {"name": "inside_packet", "args": ["0x0a000001", 1000], "locations": ["0:1"], "timestamp": 1000000},
+    {"name": "inside_packet", "args": ["0x0a000002", 2000], "locations": ["0:1"], "timestamp": 2000000},
+    {"name": "outside_packet", "args": [8], "locations": ["0:2"], "timestamp": 3000000},
+    {"name": "outside_packet", "args": [5], "locations": ["0:2"], "timestamp": 4000000}
+  ]
+}

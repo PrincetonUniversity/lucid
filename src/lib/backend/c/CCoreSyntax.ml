@@ -1,6 +1,9 @@
-(* simpler c-like IR for lucid, with extensions
-   for compatability with the current CoreSyntax IR
-   (Extensions should be eliminated before any further processing) *)
+(* CCoreSyntax is a small, typed, imperative IR — functions, 
+   structs/unions/enums, fixed-capacity arrays, match, explicit loops, 
+   fixed-width integers, and pointers. It contains most of Lucid's
+   constructs, and also is general-purpose enough to define the 
+   implementations of those constructs and represent pointers / 
+   references for lowering to C. *)
 
 type id = [%import: (Id.t[@opaque])]
 and cid = [%import: (Cid.t[@opqaue])]
@@ -11,90 +14,79 @@ and sp = [%import: Span.t]
 (* types *)
 and size = int
 
-(* length of an array. I think its just a size, 
-   but not positive how it will work out yet. *)
-and arrlen = 
-    | IConst of int
-    | IVar of cid
+(* length of an array; always a concrete constant by the time we reach CCore *)
+and arrlen = int
 
-and func_kind = | FNormal | FHandler | FParser | FAction | FMemop | FForiegn
+and func_kind = | FNormal | FHandler | FParser | FAction | FMemop
 and raw_ty = 
   (* value types *)
   | TUnit
-  | TInt of size 
-  | TBool 
-  | TBits of {ternary: bool; len : size;}
-  | TEnum of (cid * int) list 
-  | TUnion of cid list * ty list
-  | TRecord of cid list * ty list
-  | TTuple  of ty list
-  | TPtr of ty * (arrlen option) (* a pointer to a memory cell of a certain type or an array of them *)
-  | TEvent
+  | TInt of size
+  | TBool
   | TFun of func_ty
-  (* alias types *)
+  | TRecord of cid list * ty list | TTuple  of ty list
+  | TVariant of (cid * int * ty) list (* tagged variant: (constructor, discriminant tag, payload) per arm *)
+  | TUnion of cid list * ty list 
+  | TList of ty * arrlen (* vector *)
+  | TPtr of ty
+  | TPacket (* reference to unparsed packet. *)
   | TBuiltin of cid * (ty list) (* abstract types built into lucid that must be implemented in CCore *)
-  | TAbstract of cid * ty (* a name for another type *)
-  | TName of cid (* an opaque TAbstract -- we should choose one or the other*)
+  | TName of cid * ty option
+    (* a named type carrying its own structural definition (None = opaque/extern).
+       the printed typedef lives in the program's DTy decls; base_type unwraps the
+       carried definition, so no global type-definition table is needed. *)
 
 and func_ty = {
   arg_tys : ty list; 
   ret_ty : ty; 
   func_kind : func_kind;
 }
-and ty = {raw_ty:raw_ty; tspan : sp; timplements : (ty[@opaque]) option}
+and ty = {raw_ty:raw_ty; tspan : sp}
 
 and params = (cid * ty) list
 (* values *)
 and v =
-  | VUnit
-  | VInt of {value : int; size : size;}
+  | VInt of {value : (Z.t[@opaque]); size : size;} (* arbitrary precision: 64-bit values with the top bit set, and wider *)
   | VBool of bool
-  | VUnion of cid * value * ty (* ty is the union type *)
-  | VRecord of cid list * value list
-  | VTuple of value list
-  | VList  of value list
-  | VBits of {ternary: bool; bits : int list;}
-  | VEvent of vevent
-  | VSymbol of cid * ty 
-and vevent = {evid : cid; evnum : value option; evdata: value list; meta : (string * value) list;}
+  | VSymbol of cid * ty
 and value = {v:v; vty:ty; vspan : sp;}
 
 (* expressions *)
 and op =    | And | Or | Not
             | Eq  | Neq | Less| More | Leq | Geq
-            | Neg | Plus| Sub | SatPlus | SatSub
+            | Neg | Plus| Sub | SatPlus | SatSub | Mod
             | BitAnd  | BitOr | BitXor | BitNot | LShift | RShift
             | Slice of int * int
-            | PatExact | PatMask
             | Hash of size
             | Cast of ty 
             | Conc
-            | Project of cid | Get of int 
-            | Mod
+            | Project of cid | Get of int
+            | Idx (* Index into a list *)
+            (* Packet parser / deparser operations. Ty is the output type. *)
+            | Peek of ty | Read of ty | Skip of ty | BytesOk (*check if past end of buf*)
+            | Write of ty 
 
 and e = 
   | EVal of value
   | EOp of op * exp list
   | ECall of {f:exp; args:exp list; call_kind:call_kind;}
   | EVar    of cid 
-  | EAddr   of cid (* tref *)
   | ETuple of exp list
-  | EUnion  of cid * exp * ty
+  | EList of exp list (* fixed-length list/array literal *)
   | ERecord of cid list * exp list
   | EDeref of exp
 
-and call_kind = 
+and call_kind =
   | CFun
-  | CEvent 
-  (* a call to a builtin is annotated with the original 
-     builtin function and arguments *)
+  | CVariant
 
-and exp = {e:e; ety:ty; espan : sp; eimplements : (exp[@opaque]) option}
+and exp = {e:e; ety:ty; espan : sp}
 
-and pat = 
+and pat =
   | PVal of value
-  | PEvent of {event_id : cid; params : params;}
-  | PWild of ty 
+  | PMask of {value : int; mask : int; width : size}
+  | PVariant of {event_id : cid; params : params;}
+  | PWild of ty
 
 and branch = pat list * statement
 
@@ -108,8 +100,7 @@ and s =
   | SNoop
   | SUnit of exp
   | SAssign of assign_op * exp
-  | SFor of {idx : cid; bound : arrlen; stmt: statement; guard : cid option}
-    (* for (idx < bound) while guard *)
+  | SFor of {idx : cid; bound : arrlen; stmt: statement}
   | SForEver of statement (* infinite loop *)
   | SIf of exp * statement * statement
   | SMatch of exp list * branch list
@@ -119,22 +110,18 @@ and s =
 and statement = {s:s; sspan : sp;}
 
 (* declarations *)
-and event_def = {evconstrid : cid; evconstrnum : int option; evparams : params; is_packet : bool}
-
-
 and fun_def = func_kind * cid * ty * params * fun_body
 
 and fun_body = 
-  | BExtern
   | BStatement of statement
-  | BForiegn of string
+  | BForiegn of string (* a C function with a type signature here *)
   
 and d = 
   | DForiegn of string (* misc things in the underlying language. Imports, etc. *)
   | DVar of cid * ty * (exp option)
   | DFun of fun_def
   | DTy  of cid * ty option (* named types and external types *)
-  | DEvent of event_def (* declare an event, which is a constructor for the datatype TEvent *)
+  | DEnum of (cid * int) list
 
 and decl = {d:d; dspan : sp;}
 and decls = decl list
@@ -160,7 +147,6 @@ and decls = decl list
 
 (* CONSTANTS *)
 let event_tag_size = 16
-let enum_size = 32
 
 exception FormError of string
 
@@ -168,56 +154,50 @@ exception FormError of string
 
 let id = Id.create
 let cid s = Cid.create [s]
-let arrlen_ct = ref (-1);;
-let fresh_arrlen str = 
-  arrlen_ct := (!arrlen_ct + 1);
-  IVar (Cid.fresh str)
-;;
-let arrlen i = IConst i
-let idxvar id = IVar id
 let sz n = n
-let cid s = Cid.create([s])
 
 (**** types ****)
-let ty raw_ty = {raw_ty=raw_ty; tspan=Span.default; timplements = None}
+let ty raw_ty = {raw_ty=raw_ty; tspan=Span.default}
 let tunit = ty TUnit
+let tpacket = ty TPacket
 let tbool = ty TBool
 let tint i = ty@@TInt(sz i)
-let tpat len = ty (TBits {ternary=false; len})
-let tptr base_ty = ty (TPtr(base_ty,None))
-let tevent = ty TEvent
-(* let trecord labels tys = ty (TRecord(labels, tys)) *)
-let trecord pairs = 
+(* An event is a record with metadata and a data variant. *)
+let events_cid = Cid.create ["event_t"]
+let event_variant_cid = Cid.create ["event_variant_t"]
+let event_meta_cid = Cid.create ["event_meta"]
+let tevariant_def sigs = ty (TVariant sigs)
+let trecord pairs =
   let cids, tys = List.split pairs in
   ty (TRecord(cids, tys))
+(* event metadata fields: len = wire length; is_packet = packet vs
+   background; has_payload = the event carried an explicit Payload.t; 
+   timestamp = a 48-bit nanosecond stamp at start of event handling *)
+let event_meta_def = trecord [ (Cid.create ["len"], ty (TInt 16)); (Cid.create ["is_packet"], ty (TInt 8)); (Cid.create ["has_payload"], ty (TInt 8)); (Cid.create ["timestamp"], ty (TInt 48)); (Cid.create ["in_port"], ty (TInt 32)) ]
+(* the tagged variant is program dependent *)
+let tevent_variant = ty (TName(event_variant_cid, None))
+let tevent_meta = ty (TName(event_meta_cid, Some event_meta_def))
+let tevent_def = trecord [ (Cid.create ["meta"], tevent_meta); (Cid.create ["data"], tevent_variant) ]
+let tevent = ty (TName(events_cid, Some tevent_def))   (* the envelope *)
 let ttuple tys = ty (TTuple tys)
 let tunion labels tys = ty (TUnion(labels, tys))  
 let tfun_kind func_kind arg_tys ret_ty = ty (TFun {arg_tys; ret_ty; func_kind})
 let tfun arg_tys ret_ty = tfun_kind FNormal arg_tys ret_ty 
 (* global type from CoreSyntax *)
-let tlist ele_ty len = ty (TPtr(ele_ty, Some(len)))
-let tname cid = ty (TName(cid))
+let tlist ele_ty len = ty (TList(ele_ty, len))
+let tname ?def cid = ty (TName(cid, def))
 let textern = tname (Cid.create ["_extern_ty_"])
 let tbuiltin cid tyargs = ty (TBuiltin(cid, tyargs))
-(* let tgroup_cid = Cid.create ["Group"]
-let tgroup = tbuiltin tgroup_cid [] *)
-let tabstract n inner_ty = ty (TAbstract(Cid.create [n], inner_ty))
-let tabstract_cid tcid inner_ty = ty (TAbstract(tcid, inner_ty))
-let tabstract_id id inner_ty = ty (TAbstract(Cid.create_ids [id], inner_ty))
-let tenum_pairs (tagpairs : (Cid.t * int) list) = ty (TEnum tagpairs)
-let tenum ids = tenum_pairs (List.mapi (fun i id -> (id, i)) ids)
-let tref t = ty (TPtr(t, None))
-let rec base_type ty = 
-  match ty.raw_ty with 
-  | TAbstract(_, ty) -> base_type ty
-  | _ -> ty
-;;
 
-(* derive the alias type used to print c *)
-let rec alias_type ty = 
-  match ty.raw_ty with 
-  | TAbstract(cid, _) -> tname cid
-  | TName(_)-> ty
+(* a named type carrying its structural definition *)
+let tabstract n inner_ty = ty (TName(Cid.create [n], Some inner_ty))
+let tabstract_cid tcid inner_ty = ty (TName(tcid, Some inner_ty))
+let tref t = ty (TPtr(t))
+(* unwrap a (chain of) named type(s) to its structural definition; an opaque
+   name (no carried definition) is its own base type *)
+let rec base_type ty =
+  match ty.raw_ty with
+  | TName(_, Some def) -> base_type def
   | _ -> ty
 ;;
 
@@ -230,24 +210,29 @@ let tunion_pairs pairs =
 let tchar = tabstract "char" (tint 8)
 
 
-let is_textern ty = match ty.raw_ty with TName cid -> Cid.equal cid (Cid.create ["_extern_ty_"]) | _ -> false
-let is_tunit ty = match ty.raw_ty with TUnit -> true | _ -> false
+let is_textern ty = match ty.raw_ty with TName(cid, _) -> Cid.equal cid (Cid.create ["_extern_ty_"]) | _ -> false
 let is_tunion ty = match (base_type ty).raw_ty with TUnion _ -> true | _ -> false
 let is_trecord ty = match (base_type ty).raw_ty with TRecord _ -> true | _ -> false
 let is_ttuple ty = match ty.raw_ty with TTuple _ -> true | _ -> false
-let is_tfun ty = match ty.raw_ty with TFun({func_kind=FNormal}) -> true | _ -> false
 let is_tbool ty = match ty.raw_ty with TBool -> true | _ -> false
 let is_tint ty = match ty.raw_ty with TInt(_) -> true | _ -> false
-let is_tbits ty = match ty.raw_ty with TBits(_) -> true | _ -> false
-let is_tlist ty = match ty.raw_ty with TPtr(_, Some _) -> true | _ -> false
-let is_tevent ty = match ty.raw_ty with TEvent -> true | _ -> false
-let is_tabstract name ty = match ty.raw_ty with TAbstract(cid, _) -> Cid.equal cid (Cid.create [name]) | _ -> false
-let is_tstring ty = is_tabstract "string" ty
-let is_tchar ty = is_tabstract "char" ty
+let is_tlist ty = match ty.raw_ty with TList _ -> true | _ -> false
+
+let is_tevent ty = match ty.raw_ty with
+  | TName(cid, _) -> Cid.equal cid events_cid || Cid.equal cid event_variant_cid
+  | TVariant _ -> true
+  | _ -> false
+let is_tevent_envelope ty = match ty.raw_ty with
+  | TName(cid, _) -> Cid.equal cid events_cid
+  | _ -> false
+let is_tevent_variant ty = match ty.raw_ty with
+  | TName(cid, _) -> Cid.equal cid event_variant_cid
+  | TVariant _ -> true
+  | _ -> false
 let is_tbuiltin tycid ty = match ty.raw_ty with TBuiltin(cid, _) -> Cid.equal cid tycid | _ -> false
 let is_tbuiltin_any ty = match ty.raw_ty with TBuiltin(_, _) -> true | _ -> false
 let is_tref  ty = match ty.raw_ty with TPtr _ -> true | _ -> false
-let is_tenum ty = match (base_type ty).raw_ty with TEnum _ -> true | _ -> false
+let is_tpacket ty = match ty.raw_ty with TPacket -> true | _ -> false
 
 let extract_func_ty ty = match ty.raw_ty with 
   | TFun {arg_tys; ret_ty; func_kind} -> arg_tys, ret_ty, func_kind
@@ -255,7 +240,6 @@ let extract_func_ty ty = match ty.raw_ty with
 
 let extract_tint_size ty = match (base_type ty).raw_ty with 
   | TInt size -> size
-  | TEnum _ -> enum_size
   | _ -> raise (FormError "[extract_tint_size] expected TInt")
 
 let extract_trecord_or_union ty = match ty.raw_ty with 
@@ -267,39 +251,26 @@ let extract_trecord ty = match (base_type ty).raw_ty with
   | TRecord(labels, ts) -> labels, ts
   | _ -> raise (FormError "[extract_trecord] expected TRecord")
 ;;
-let extract_ttuple ty = match ty.raw_ty with 
+let extract_ttuple ty = match ty.raw_ty with
   | TTuple(ts) -> ts
-  | _ -> raise (FormError "[extract_ttuple] expected TRecord")
+  | _ -> raise (FormError "[extract_ttuple] expected TTuple")
 ;;
-let extract_tlist ty = match ty.raw_ty with 
-  | TPtr(ty, Some(len)) -> ty, len
+let extract_tlist ty = match ty.raw_ty with
+  | TList(ty, len) -> ty, len
   | _ -> raise (FormError "[extract_tlist] expected TList")
-;;
-let extract_tenum ty = match ty.raw_ty with 
-  | TEnum tagpairs -> tagpairs 
-  | _ -> failwith "expected TEnum"
 ;;
 
 let extract_tbuiltin ty = match ty.raw_ty with 
   | TBuiltin(cid, tyargs) -> cid, tyargs
   | _ -> raise (FormError "[extract_tbuiltin] expected TBuiltin")
 
-let extract_tabstract ty = match ty.raw_ty with 
-  | TAbstract(cid, inner_ty) -> cid, inner_ty
-  | _ -> raise (FormError "[extract_tabstract] expected TAbstract")
-
-let split_tabstract ty = match ty.raw_ty with 
-  | TAbstract(cid, inner_ty) -> tname cid, inner_ty
-  | _ -> raise (FormError "[split_tabstract] expected TAbstract")
-
-let rec extract_tname ty = match ty.raw_ty with
-  | TName cid -> cid
-  | TAbstract(cid, _) -> cid
+let extract_tname ty = match ty.raw_ty with
+  | TName(cid, _) -> cid
   | _ -> raise (FormError "[extract_tname] expected TName")
 
-let extract_tref ty = match ty.raw_ty with 
-  | TPtr(tinner, _) -> tinner
-  | _ -> raise (FormError "[extract_tref] expected TGlobal")
+let extract_tref ty = match ty.raw_ty with
+  | TPtr(tinner) -> tinner
+  | _ -> raise (FormError "[extract_tref] expected TPtr")
 
 
 let tuple_length ty = match ty.raw_ty with 
@@ -312,20 +283,22 @@ let rec bitsizeof_ty ty =
   | TUnit -> 0 |> Option.some
   | TInt size -> size |> Option.some
   | TBool -> 8 |> Option.some (* uint8_t *)
-  | TEnum _ -> 32 |> Option.some
   | TUnion(_, tys) -> 
     tys |> List.map bitsizeof_ty_exn |> List.fold_left (max) 0 |> Option.some
   | TRecord(_, tys)
   | TTuple(tys) -> 
       tys |> List.map bitsizeof_ty_exn |> List.fold_left (+) 0 |> Option.some
   | TPtr _ -> None
-  | TBits {len} -> len |> Option.some
-  | TEvent -> None
+  | TList _ -> None
+  | TPacket -> None
+  | TVariant sigs ->
+    (* tag + largest variant payload (the metadata envelope is added in lowering) *)
+    let payloads = List.filter_map (fun (_, _, pty) -> bitsizeof_ty pty) sigs in
+    Some (event_tag_size + List.fold_left max 0 payloads)
   | TFun _ -> None
   | TBuiltin _ -> None
-  | TName _ -> None
-  | TAbstract(_, ty) -> bitsizeof_ty ty
-and bitsizeof_ty_exn ty = 
+  | TName(_, def_opt) -> (match def_opt with Some d -> bitsizeof_ty d | None -> None)
+and bitsizeof_ty_exn ty =
   match bitsizeof_ty ty with 
   | Some size -> size
   | None -> failwith "bitsizeof_ty_exn: got an unsizeable type"
@@ -337,108 +310,41 @@ let size_of_ty ty =
 ;;
     
 
-let sizeof_ty ty = 
-  match ty.raw_ty with 
+let sizeof_ty ty =
+  match ty.raw_ty with
   | TInt size -> size
   | TBool -> 1
-  | TBits {len} -> len
-  | _ -> failwith "sizeof_ty: expected TInt or TBits"
+  | _ -> failwith "sizeof_ty: expected TInt or TBool"
 ;;
-
-let timpl_wrap ty impl = {ty with timplements = Some impl}
-
 
 (* value constructors *)
 let value v vty = {v=v; vty=vty; vspan=Span.default}
-let vunit () = {v=VUnit; vty=ty TUnit; vspan=Span.default}
-let vint value size = {v=VInt {value; size = sz size}; vty=ty (TInt(sz size)); vspan=Span.default}
-(* declare a vint with size derived from ty *)
-let vint_ty value ty = match ty.raw_ty with 
-  | TInt  size -> vint value size
-  | _ -> failwith "vint_ty: expected TInt"
+let vbig value size = {v=VInt {value; size = sz size}; vty=ty (TInt(sz size)); vspan=Span.default}
+let vint value size = vbig (Z.of_int value) size
 let vbool b = {v=VBool b; vty=ty TBool; vspan=Span.default}
-let vlist vs = {v=VList vs; vty=ty (TPtr((List.hd vs).vty, Some(IConst (List.length vs)))); vspan=Span.default}
-let vtup vs = {v=VTuple(vs); vty=ttuple (List.map (fun v -> v.vty) vs); vspan=Span.default}
-let vpat ints = {v=VBits {ternary=true; bits=ints}; vty=ty (TBits {ternary=true; len=sz (List.length ints)}); vspan=Span.default}
-let vbits ints = {v=VBits {ternary=false; bits=ints}; vty=ty (TBits {ternary=false; len=sz (List.length ints)}); vspan=Span.default}
-let vrecord label_values = 
-  let labels, values = List.split label_values in
-  {v=VRecord(labels, values); vty=trecord (List.map (fun (id, value) -> (id, value.vty)) label_values); vspan=Span.default}
-;;  
-  
-  (* labels (List.map (fun v -> v.vty) values); vspan=Span.default} *)
-
-  (* vrecord labels values *)
-let vunion label value ty = {v=VUnion(label, value, ty); vty=ty; vspan=Span.default}
-let vtuple vs = {v=VTuple(vs); vty=ttuple (List.map (fun v -> v.vty) vs); vspan=Span.default}
-let vevent evid evnum evdata meta = {v=VEvent {evid; evnum; evdata; meta}; vty=ty TEvent; vspan=Span.default}
-let vevent_simple evid evdata = vevent evid None evdata []
 let venum tag ty = {v=VSymbol(tag, ty); vty=ty; vspan=Span.default}
 let vsymbol str ty = venum str ty
-
-(* cast a value to an abstract type *)
-(* this is WEIRD... *)
-(* let abstr_cast_value cid value = 
-  {value with vty=tabstract_cid cid value.vty}
-;; *)
 
 (* BUILTIN *)
 let zero_list ty = vsymbol (cid "{0}") ty;;
 let memzero ty = vsymbol (cid "{0}") ty;;
 
 
+(* a string literal is an opaque C token, like `{0}`: a symbol whose name is
+   the quoted literal, at the abstract "string" (char array) type. Nothing
+   computes on string contents, so they don't need a structural encoding. *)
 let string_to_value (s:string) =
-  let chars = List.of_seq (String.to_seq s) in
-  let vchars = List.map (fun c -> vint (Char.code c) 8) chars in
-  (* wrap chars in "char" type *)
-  let vchars = List.map (fun value -> {value with vty=tabstract "char" value.vty}) vchars in
-  let vstr = vlist vchars in
-  {vstr with vty=tabstract "string" vstr.vty}
-;;
-let charints_to_string (v:value) =
-  match v.v with
-  | VList ints ->
-    let charints = List.map 
-      (fun v -> 
-        match v.v with 
-          | VInt({value}) -> value
-          | _ -> failwith "strings are encoded as int tuples") 
-      ints 
-    in
-    let chars = List.map (fun i -> Char.chr i) charints in
-    String.of_seq (List.to_seq chars)
-  | _ -> failwith "strings are encoded as int tuples"
+  let str_ty = tabstract "string" (tlist tchar (String.length s)) in
+  vsymbol (cid ("\"" ^ s ^ "\"")) str_ty
 ;;
 
-let rec default_value ty = match ty.raw_ty with 
-  | TUnit -> vunit ()
-  | TInt size -> vint 0 size
-  | TBool -> vbool false
-  | TRecord(labels, ts) -> 
-    vrecord (List.map (fun (label, ty) -> (label, default_value ty)) (List.combine labels ts))
-  | TUnion(ids, tys) -> vunion (List.hd ids) (List.hd tys |> default_value) ty
-  | TTuple(ts) -> 
-    vtuple (List.map default_value ts)
-  | TFun _ -> failwith "no default value for function type"
-  | TBits{len} -> vbits (List.init len (fun _ -> 0))
-  | TEvent -> vevent (Cid.create ["_none"]) None [] []
-  | TEnum(cases) -> 
-    venum ((List.hd cases) |> fst) ty
-  | TBuiltin _ -> failwith "no default value for builtin type"
-  | TName _ -> failwith "no default value for named type"
-  | TAbstract(_, inner_ty) -> {(default_value inner_ty) with vty=ty}
-  | TPtr(inner_ty, None) -> {(default_value inner_ty) with vty=ty}
-  | TPtr(ty, Some(IConst(n))) -> vlist (List.init n (fun _ -> default_value ty))
-  | TPtr(_, Some _) -> failwith "no default value for list of unknown length"
-;;
-
-
-let extract_vevent value = match value.v with 
-  | VEvent ev -> ev
-  | _ -> failwith "expected VEvent"
-;;
-let extract_vint value = match value.v with 
+let extract_vbig value = match value.v with
   | VInt {value; _} -> value
+  | _ -> failwith "expected VInt"
+let extract_vint value = match value.v with
+  | VInt {value; _} ->
+    if Z.fits_int value then Z.to_int value
+    else failwith ("a constant the C backend needs as a machine integer is too wide: " ^ Z.to_string value)
   | _ -> failwith "expected VInt"
 ;;
 let extract_vsymbol v = match v.v with 
@@ -446,28 +352,20 @@ let extract_vsymbol v = match v.v with
   | _ -> failwith "expected VEnum"
 ;;
 
-let extract_vrecord value = match value.v with 
-  | VRecord(labels, vs) -> labels, vs
-  | _ -> failwith "expected VRecord"
-;;
-let extract_vtuple value = match value.v with 
-  | VTuple(vs) -> vs
-  | _ -> failwith "expected VRecord"
-;;
 (* expression constructors *)
-let exp e ety espan = {e; ety; espan; eimplements=None; }
+let exp e ety espan = {e; ety; espan}
 let efunref cid fty = exp (EVar (cid)) fty (Span.default)
 let erecord label_es = 
   let labels, es = List.split label_es in
-  {e=ERecord(labels, es); 
-   ety = trecord (List.map (fun (label, exp) -> (label, exp.ety)) label_es); 
-   espan=Span.default;
-   eimplements=None; }
+  {e=ERecord(labels, es);
+   ety = trecord (List.map (fun (label, exp) -> (label, exp.ety)) label_es);
+   espan=Span.default}
 ;;
-let eunion label e ety = 
-  exp (EUnion(label, e, ety)) ety (Span.default)
-let etuple es = 
+let etuple es =
   exp (ETuple es) (ttuple (List.map (fun e -> e.ety) es)) Span.default
+
+let elist es =
+  exp (EList es) (tlist (List.hd es).ety (List.length es)) Span.default
 
 let eop op es = 
   let eop_ty = match op with 
@@ -476,13 +374,6 @@ let eop op es =
     | Neg | Plus| Sub | SatPlus | SatSub -> (List.hd es).ety
     | BitAnd  | BitOr | BitXor | BitNot | LShift | RShift | Mod -> (List.hd es).ety
     | Slice(hi, lo) -> ty (TInt (sz (hi - lo + 1)))
-    | PatExact
-    | PatMask ->      
-      let sz = match (List.hd es).ety.raw_ty with 
-      | TInt sz -> sz
-      | _ -> failwith "pat op expects int args"
-      in
-      ty (TBits {ternary=true; len=sz})
     | Hash size -> ty (TInt size)
     | Cast ty  -> ty
     | Conc -> 
@@ -497,9 +388,6 @@ let eop op es =
         | _ -> failwith "project expects record or union arg"
       in
       let labels_ts = List.combine labels ts in
-      (* print_endline ("looking for id: "^(Id.to_string id));
-      print_endline ("in ids: "^(String.concat " , " (List.map Id.to_string labels))); *)
-      (* let _, ty = List.find (fun (label, _) -> Id.equal label id) labels_ts in *)
       let _, ty = List.find (fun (label, _) -> Cid.name label = Cid.name id) labels_ts in
       ty
     
@@ -509,26 +397,39 @@ let eop op es =
         | _ -> failwith "get expects tuple arg"
       in
       List.nth ts idx
+    | Idx ->
+      (* vector index: result type is the vector's element type *)
+      extract_tlist (List.hd es).ety |> fst
+    | Peek read_ty -> read_ty
+    | Read read_ty -> read_ty
+    | Skip _ -> tunit
+    | BytesOk -> tbool
+    | Write _ -> tunit
 
-  in 
+  in
   exp (EOp(op, es)) eop_ty Span.default
 let eval value = exp (EVal value) value.vty Span.default
+let epeek read_ty bs = eop (Peek read_ty) [bs]
+(* decode one value of [read_ty] and advance the cursor past it, in place *)
+let eread read_ty bs = eop (Read read_ty) [bs]
+let eskip read_ty bs = eop (Skip read_ty) [bs]
+let ebytesok bs = eop BytesOk [bs]
+(* prepend [v] (of type [write_ty]) to the front of bytes [bs] *)
+let ewrite write_ty bs v = eop (Write write_ty) [bs; v]
 let evar cid ty = exp (EVar cid) ty Span.default
 let param_evar (id, ty) = evar id ty
-let eunit () = eval (vunit ())
 
 let ecast ty exp = eop (Cast ty) [exp]
 
-let default_exp ty = eval@@default_value ty
 
 let eproj rec_exp field_id = 
   eop (Project(field_id)) [rec_exp]
 ;;
 
 let ecall_kind call_kind f es = 
-  let ety = match f.ety.raw_ty with 
+  let ety = match f.ety.raw_ty with
     | TFun {ret_ty; _} -> ret_ty
-    | TEvent -> tevent
+    | _ when is_tevent f.ety -> tevent_variant   (* a variant constructor (CVariant) builds the variant; the envelope comes from mk_event *)
     | _ -> failwith "ecall: expected function type"
   in
   exp (ECall {f; args=es; call_kind}) ety Span.default
@@ -537,23 +438,36 @@ let ecall = ecall_kind CFun
 
 let ecall_op (f: exp) args = ecall f args
 
-let eevent = ecall_kind CEvent
+let eevent = ecall_kind CVariant
 
-let ederef inner = 
+(* ----- the event envelope: { meta; data : variant } ----- *)
+(* monomorphic event constructor name: mk_<ctor> *)
+let mk_event_cid_of ctor = Cid.create ["mk_" ^ Cid.name ctor]
+(* projections on the event envelope (explicitly typed since the envelope is a TName) *)
+let event_data ev = exp (EOp(Project (cid"data"), [ev])) tevent_variant ev.espan
+let event_meta ev = exp (EOp(Project (cid"meta"), [ev])) tevent_meta ev.espan
+let event_is_packet ev = exp (EOp(Project (cid"is_packet"), [event_meta ev])) (ty (TInt 8)) ev.espan
+(* meta.timestamp: per-event nanosecond timestamp set by the driver (Sys.time() reads low 32 bits) *)
+let event_timestamp ev = exp (EOp(Project (cid"timestamp"), [event_meta ev])) (ty (TInt 48)) ev.espan
+(* meta.in_port: ingress port set by the driver at RX, or 196 on recirculation *)
+let event_in_port ev = exp (EOp(Project (cid"in_port"), [event_meta ev])) (ty (TInt 32)) ev.espan
+(* construct an event via its monomorphic constructor mk_<ctor>(args) *)
+let emk_event_for ctor args =
+  ecall (efunref (mk_event_cid_of ctor) (tfun (List.map (fun a -> a.ety) args) tevent)) args
+
+let ederef inner =
   exp (EDeref inner) (extract_tref inner.ety) Span.default
 ;;
-let eaddr cid ty = 
-  exp (EAddr cid) (tref ty) Span.default
-;;
 
 
-let elistget arr idx = 
-  (* a list get is just sugar for an add and deref *)
-  (* update -- use pointer arith instead *)
-  let pos = eop Plus [arr; idx] in
-  ederef pos
-  (* let cell_ty = extract_tlist arr.ety |> fst in
-  {e=EListIdx(arr, idx); ety=cell_ty; espan=Span.default} *)
+let elistget arr idx =
+  match (base_type arr.ety).raw_ty with
+  | TList _ ->
+    (* value-semantic vector index *)
+    eop Idx [arr; idx]
+  | _ ->
+    (* bare pointer (e.g. a packet buffer): pointer arithmetic + deref *)
+    ederef (eop Plus [arr; idx])
 
 
 let to_ref exp = 
@@ -572,34 +486,7 @@ let is_eop exp = match exp.e with
   | EOp _ -> true
   | _ -> false
 
-let is_eproject exp = match exp.e with 
-  | EOp(Project _, _) -> true
-  | _ -> false
-
-let is_elistidx exp = match exp.e with 
-  | EDeref(inner_exp) -> (
-    match inner_exp.e, inner_exp.ety.raw_ty with 
-      | EOp(Plus, _), TPtr _ -> true
-      | _ -> false
-  )
-  | _ -> false
-
-let is_evar exp = match exp.e with 
-  | EVar _ -> true
-  | _ -> false
-
-let etup_form exp = match exp.e with
-  | ETuple _ -> true
-  | EVal {v=VTuple _} -> true
-  | _ -> false
-;;
-let erec_form exp = match exp.e with
-  | ERecord _ -> true
-  | EVal {v=VRecord _} -> true
-  | _ -> false
-;;
-
-let is_ederef exp = match exp.e with 
+let is_ederef exp = match exp.e with
   | EDeref _ -> true
   | _ -> false
 ;;
@@ -611,17 +498,6 @@ let extract_ederef exp = match exp.e with
 
 
 (* extracting components of expressions *)
-let flatten_tuple exp = match exp.e with
-  | ETuple es -> es
-  | EVal {v=VTuple es} -> 
-    List.map (fun v -> eval v) es
-  | _ -> raise (FormError "[flatten_tuple] expected tuple")
-;;
-let rec flatten_exp exp = match exp.e with
-  | ETuple es -> List.concat (List.map flatten_exp es)
-  | ERecord(_, es) -> List.concat (List.map flatten_exp es)
-  | _ -> [exp]
-;;
 let extract_evar exp = match exp.e with
   | EVar id -> id, exp.ety
   | _ -> raise (FormError "[extract_evar] expected EVar")
@@ -630,10 +506,6 @@ let extract_evar exp = match exp.e with
 let extract_etuple exp = match exp.e with
   | ETuple es -> es
   | _ -> raise (FormError "[flatten_tuple] expected tuple")
-;;
-let extract_evar_id exp = match exp.e with 
-| EVar(cid) -> Cid.to_id(cid), exp.ety
-| _ -> failwith "[evar_to_param] not an evar"
 ;;
 let extract_ecall exp = match exp.e with
   | ECall {f; args; _} -> f, args
@@ -659,6 +531,23 @@ let egen_group loc ev =
 let egen_port loc ev = 
   ecall (efunref (Cid.create ["generate_port"]) fake_fgen_ty) [loc; ev]
 ;;
+(* delayed generates: Event.delay(ev, d) as the event of a generate *)
+let egen_delay ev d =
+  ecall (efunref (Cid.create ["generate_delay"]) fake_fgen_ty) [ev; d]
+let egen_port_delay loc ev d =
+  ecall (efunref (Cid.create ["generate_port_delay"]) fake_fgen_ty) [loc; ev; d]
+let is_egen_delay exp = match exp.e with
+  | ECall {f; _} -> Cid.equal (extract_evar f |> fst) (Cid.create ["generate_delay"])
+  | _ -> false
+let is_egen_port_delay exp = match exp.e with
+  | ECall {f; _} -> Cid.equal (extract_evar f |> fst) (Cid.create ["generate_port_delay"])
+  | _ -> false
+let unbox_egen_delay exp = match exp.e with
+  | ECall {args=[eevent; edelay]} -> (eevent, edelay)
+  | _ -> failwith "unbox_egen_delay: invalid form for generate_delay"
+let unbox_egen_port_delay exp = match exp.e with
+  | ECall {args=[eport; eevent; edelay]} -> (eport, eevent, edelay)
+  | _ -> failwith "unbox_egen_port_delay: invalid form for generate_port_delay"
 let is_egen_self exp = match exp.e with 
   | ECall {f; _} -> Cid.equal (extract_evar f |> fst) (Cid.create ["generate_self"])
   | _ -> false
@@ -675,14 +564,6 @@ let is_egen_group exp = match exp.e with
   | _ -> false
 ;;
 
-let is_ecall_cid exp cid = match exp.e with 
-| ECall {f; _} -> Cid.equal (extract_evar f |> fst) cid
-| _ -> false
-;;
-let unbox_egen_self exp = match exp.e with 
-  | ECall {args=[eport]} -> eport
-  | _ -> failwith "unbox_egen_self: invalid form for generate"
-;;
 let unbox_egen_port exp = match exp.e with 
   | ECall {args=[eport; eevent]} -> (eport, eevent)
   | _ -> failwith "unbox_egen_port: invalid form for generate"
@@ -691,22 +572,10 @@ let unbox_egen_switch exp = match exp.e with
   | ECall {args=[eloc; eevent]} -> (eloc, eevent)
   | _ -> failwith "unbox_egen_switch: invalid form for generate"
 
-(* let emultiassign ids tys new_vars rhs_exp = exp (EAssign {ids; tys; new_vars; exp=rhs_exp}) (ty TUnit) Span.default *)
-(* let elocal id ty exp = emultiassign [id] [ty] true exp *)
-(* let eassign id exp = emultiassign [id] [exp.ety] false exp *)
-(* let eif cond exp_then exp_else = exp (EIf(cond, exp_then, exp_else)) exp_then.ety Span.default *)
-(* let ematch match_exp branches = exp (EMatch(match_exp, branches)) (List.hd branches |> snd).ety Span.default *)
-(* let eseq exp1 exp2 = exp (ESeq(exp1, exp2)) exp2.ety (Span.extend exp1.espan exp2.espan) *)
-(* let eret eret = exp (EReturn eret) (tunit) Span.default *)
-let ewrap espan exp = {exp with espan}
-
-let eimpl_wrap e eimpl = 
-  {e with eimplements = Some(eimpl)}
-
 let patval value = PVal(value)
 
-let pevent event_id params = 
-  PEvent{event_id; params}
+let pvariant event_id params = 
+  PVariant{event_id; params}
 
 let case enum_ty tag_id statement : branch = 
   ([patval (venum tag_id enum_ty)]), statement
@@ -718,13 +587,7 @@ let stupleassign ids rhs_exp = sass (OTupleAssign ids) rhs_exp
 let stuplelocal ids tys rhs_exp = sass (OTupleLocal(ids, tys)) rhs_exp
 let slocal id ty exp = sass (OLocal(id, ty)) exp
 let sassign id exp = sass (OAssign (evar id exp.ety)) exp
-let slistset arr idx exp = sass (OAssign(elistget arr idx)) exp 
-(* let slistset_exp arr idx bound exp = 
-  let arrlen = arrlen_const_mod idx bound in 
-  slistset arr arrlen exp *)
-let srecordset rec_exp field exp = 
-  let lexp = eproj rec_exp field in
-  sass (OAssign(lexp)) exp
+let slistset arr idx exp = sass (OAssign(elistget arr idx)) exp
 let sif cond s_then s_else = s (SIf(cond, s_then, s_else)) Span.default
 let smatch match_exp branches = s (SMatch(match_exp, branches)) Span.default
 let snoop = s SNoop Span.default
@@ -733,11 +596,7 @@ let sret_none = s (SRet None) Span.default
 let sret eret = s (SRet (Some eret)) Span.default
 
 let sfor idx bound stmt = 
-  s (SFor{idx; bound; stmt; guard=None}) Span.default
-;;
-
-let swhile idx bound guard stmt = 
-  s (SFor{idx; bound; stmt; guard=Some(guard)}) Span.default
+  s (SFor{idx; bound; stmt}) Span.default
 ;;
 
 let sseq s1 s2 = 
@@ -760,10 +619,6 @@ let rec to_stmt_block stmt =
 
 let swrap sspan s = {s with sspan}
 
-let slocal_evar (evar : exp) (exp : exp) = 
-  let cid, ty = extract_evar evar in
-  slocal cid ty exp
-;;
 let sassign_exp lhs rhs = 
   sass (OAssign lhs) rhs
 ;;
@@ -777,138 +632,63 @@ let dhandler = dfun_kind FHandler
 let dparser = dfun_kind FParser
 let daction = dfun_kind FAction 
 let dmemop = dfun_kind FMemop
-let dfun_extern id fun_kind param_tys ret_ty = 
-  let params = List.map (fun ty -> (Cid.fresh_name "a", ty)) param_tys in
-  decl (DFun(fun_kind, id, ret_ty, params, BExtern))
-;;
 let dvar_const id ty exp = decl (DVar(id, ty, Some(exp))) Span.default
-let dvar_extern id ty = decl (DVar(id, ty, None)) Span.default
 let dextern id ty = decl (DVar(id, ty, None)) Span.default
-let default_checker = Some("gcc -x c - -fsyntax-only");;
-let dfun_foriegn fid fparams fret_ty fstr = 
-  (* foriegn function with default checker. *)
-  decl (DFun(FForiegn, fid, fparams, fret_ty, BForiegn fstr)) Span.default
+(* a function with a typed IR signature and a C source body *)
+let dfun_foriegn fid fret_ty fparams fstr =
+  decl (DFun(FNormal, fid, fret_ty, fparams, BForiegn fstr)) Span.default
 ;;
 (* toplevel variable. Should be declaring as a ref type. *)
 let dglobal id ty exp = decl (DVar(id, ty, Some(exp))) Span.default
 
 
 let dty tycid ty = decl (DTy(tycid, Some ty)) Span.default
-let dty_ext tycid = decl (DTy(tycid, None)) Span.default
-let decl_tabstract ty = 
-  let tname = alias_type ty in
-  let ty = base_type ty in
-  let name = extract_tname tname in
-  dty name ty
+(* declare named int constants (an anonymous C enum) *)
+let denum pairs = decl (DEnum pairs) Span.default
+(* the type of a reference to an enum member *)
+let tenum_member = tint 32
+(* ty is a named type (TName cid); declare its definition as a DTy. *)
+let decl_tabstract ty =
+  dty (extract_tname ty) (base_type ty)
 ;;
-let devent id evconstrnum params is_packet = decl (DEvent {evconstrid=id; evconstrnum; evparams=params; is_packet}) Span.default
-
 let dforiegn str = decl (DForiegn(str)) Span.default
-let dinclude str = dforiegn("#include "^str)
 
 
-let is_devent decl = match decl.d with 
-  | DEvent _ -> true
-  | _ -> false
-;;
-let is_dhandler decl = match decl.d with 
+let is_dhandler decl = match decl.d with
   | DFun(FHandler, _, _, _, _) -> true
   | _ -> false
 ;;
-let is_dparser decl = match decl.d with 
-  | DFun(FParser, _, _, _, _) -> true
-  | _ -> false
-;;
 
 
-let extract_devent_opt decl = match decl.d with 
-  | DEvent ev -> Some ev
-  | _ -> None
-let extract_dhandle_opt decl = match decl.d with 
+let extract_dhandle_opt decl = match decl.d with
 | DFun(FHandler, id, ty, params, BStatement body) -> Some (id, ty, params, body)
 | _ -> None
-;;
-let extract_daction_opt decl = match decl.d with 
-  | DFun(FAction, id, ty, params, BStatement body) -> Some (id, ty, params, body)
-  | _ -> None
 ;;
 let extract_dparser_opt decl = match decl.d with 
   | DFun(FParser, id, ty, params, BStatement body) -> Some(id, ty, params, body)
   | _ -> None
 ;;
-let extract_dparser decl = Option.get (extract_dparser_opt decl)
-;;
 let extract_daction_id_opt decl = match decl.d with 
   | DFun(FAction, id, _, _, _) -> Some id
   | _ -> None
 
-let extract_dfun_opt decl = match decl.d with 
-  | DFun(FNormal, id, ty, params, BStatement body) -> 
-    Some(id, ty, params, body)
-  | _ -> None
-  ;;
-
-let extract_dfun_cid decl = match decl.d with 
-  | DFun(_, cid, _, _, _) -> Some(cid)
-  | _ -> None
-;;
-
-let extract_dvar_cid decl = match decl.d with 
-  | DVar(cid, _, _) -> Some(cid)
-  | _ -> None
-
-(* derive the type of a declared function *)
-(* let extract_dfun_ty decl = match decl.d with 
-  | DFun(_, _, ty, params, _) -> tfun params ty
-  | _ -> failwith "expected DFun" *)
 
 
-(* helpers *)
-let untuple exp = match exp.e with
-  | ETuple es -> es
-  | _ -> [exp]
-;;
-let retuple exps = match exps with
-  | [exp] -> exp
-  | _ -> etuple exps
-;;
-
-let kind_of_tfun raw_ty = match raw_ty with 
-  | TFun {func_kind; _} -> func_kind
-  | _ -> failwith "kind_of_tfun: expected TFun"
-;;
 
 (* partial evaluation of constant expressions *)
-
-
 exception EvalFailure of string
 let eval_err msg = raise (EvalFailure msg)
 
-let eval_vint value = match value.v with 
-  | VInt {value; _} -> value
-  | _ -> eval_err "expected VInt"
-;;
 
-let rec eval_exp exp = 
-  match exp.e with 
+(* evaluate a scalar constant expression: a literal, or a variable (which
+   evaluates to a symbol -- its name). Compound constants stay expressions;
+   consumers that need their parts destructure the expression instead. *)
+let eval_exp exp =
+  match exp.e with
   | EVal(value) -> value
-  | ECall {f; args; _} -> 
-    (* calls evaluate to event values *)
-    let argvals = List.map eval_exp args in
-    let f_cid = extract_evar f |> fst in
-    vevent_simple f_cid argvals  
   | EVar (cid) -> vsymbol cid exp.ety
-  | ETuple es -> 
-    let es = List.map eval_exp es in
-    vtuple es
-  | ERecord(labels, es) -> 
-    let es = List.map eval_exp es in
-    vrecord (List.combine labels es)
   | _ ->  eval_err "cannot evalute expression type"
 ;;
-
-
-(**** substitute a variable for an expression ****)
 
 (* function call: f <op> args --> build expression that calls f on args *)
 let ( /** ) f args = ecall_op f args
@@ -930,7 +710,6 @@ let (/-) e1 e2 = eop Sub [e1; e2]
 
 let (/&) e1 e2 = eop BitAnd [e1; e2]
 let ( /== ) e1 e2 = eop Eq [e1; e2]
-let vtrue = eval@@vbool true
 
 let (/@) my_arr_exp idx_exp = 
   elistget my_arr_exp idx_exp
@@ -950,25 +729,11 @@ let ( /: ) stmt1 stmt2 =
   sseq stmt1 stmt2
 ;;
 
-(* declarations that must be added to a program *)
-let default_event_id = Cid.create ["_none"]
-let default_event_decl = devent default_event_id None [] false
-let is_default_event_decl decl = match decl.d with 
-  | DEvent {evconstrid; _} -> Cid.equal evconstrid default_event_id
-  | _ -> false
-
-
-
-
-
 (* equivalence *)
 let rec equiv_tys ty1 ty2 = match ty1.raw_ty, ty2.raw_ty with 
 | TUnit, TUnit -> true
 | TInt sz1, TInt sz2 -> sz1 = sz2
 | TBool, TBool -> true
-| TEnum(cid_nums1), TEnum(cid_nums2) -> 
-  List.length cid_nums1 = List.length cid_nums2
-  && List.for_all2 (fun (cid1, num1) (cid2, num2) -> Cid.equal cid1 cid2 && num1 = num2) cid_nums1 cid_nums2
 | TUnion(ids1, tys1), TUnion(ids2, tys2)
 | TRecord(ids1, tys1), TRecord(ids2, tys2) -> 
   List.length ids1 = List.length ids2
@@ -978,11 +743,10 @@ let rec equiv_tys ty1 ty2 = match ty1.raw_ty, ty2.raw_ty with
 | TTuple(tys1), TTuple(tys2) -> 
   List.length tys1 = List.length tys2
   && List.for_all2 equiv_tys tys1 tys2
-| TPtr(t1, None), TPtr(t2, None) -> equiv_tys t1 t2
-| TPtr(t1, Some(IConst n1)), TPtr(t2, Some(IConst n2)) -> n1 = n2 && equiv_tys t1 t2
-| TBits {ternary=b1; len=l1}, TBits {ternary=b2; len=l2} -> 
-  (b1 = b2) && (l1 = l2)
-| TEvent, TEvent -> true
+| TPtr(t1), TPtr(t2) -> equiv_tys t1 t2
+| TList(t1, n1), TList(t2, n2) -> n1 = n2 && equiv_tys t1 t2
+| TPacket, TPacket -> true
+| TVariant _, TVariant _ -> true
 | TFun {arg_tys=arg_tys1; ret_ty=ret_ty1; func_kind=fk1}, TFun {arg_tys=arg_tys2; ret_ty=ret_ty2; func_kind=fk2} -> 
   List.length arg_tys1 = List.length arg_tys2
   && List.for_all2 equiv_tys arg_tys1 arg_tys2
@@ -992,9 +756,6 @@ let rec equiv_tys ty1 ty2 = match ty1.raw_ty, ty2.raw_ty with
   Cid.equal cid1 cid2
   && List.length tyargs1 = List.length tyargs2
   && List.for_all2 equiv_tys tyargs1 tyargs2
-| TAbstract(cid1, ty1), TAbstract(cid2, ty2) -> 
-  Cid.equal cid1 cid2
-  && equiv_tys ty1 ty2
-| TName cid1, TName cid2 -> Cid.equal cid1 cid2
-| (TUnit|TBool|TEvent|TInt _|TRecord _ | TTuple _ | TName _ | TPtr _ | TUnion _
-| TFun _|TBits _|TEnum _|TBuiltin (_, _) |TAbstract _), _ -> false
+| TName(cid1, _), TName(cid2, _) -> Cid.equal cid1 cid2
+| (TUnit|TBool|TVariant _|TInt _|TRecord _ | TTuple _ | TName _ | TPtr _ | TList _ | TPacket | TUnion _
+| TFun _|TBuiltin (_, _)), _ -> false

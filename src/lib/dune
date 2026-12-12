@@ -103,6 +103,7 @@
    arrays
    counters
    tables
+   ternaryTables
    pairArrays
    system
    events
@@ -159,6 +160,7 @@
    ShareMemopInputsSat
    SingleTableMatch
    ActionsToFunctions
+   ExactToTernaryTables
    UniqueTableActions
    MatchAlgebra
    DeparserChecksums
@@ -190,24 +192,20 @@
    CCoreExceptions
    CCoreTransformers
    CoreToCCore
-   CCoreToCore
-   CCoreTNameToTAbstr
-   CCoreRenaming
    CCoreTyper
    CCoreBuiltinCheckers
-   CheckFFuns
    CCoreParse
-   CCoreDeparse
    CCoreTables
    CCoreArrays
    CCoreSystem
    CCoreHandlers
-   CCoreEvents
+   CCoreVariants
    CCoreCForm
-   CCoreWellformedC
-   CCorePacketHandler
+   CCoreMaskWidths
+   CCoreWellformed
    CCoreDriverPcap
    CCoreDriverDpdk
+   CCoreDriverRawSocket
    )
  (preprocess
     (staged_pps ppx_import visitors.ppx ppx_deriving.show ppx_deriving.std ppx_string))

@@ -29,7 +29,7 @@ interp:
 		$(DPT) $(SRC); \
 	fi
 
-# run the lucid interpreter on SRC, using the dockerized lucid.sh script.
+# deprecated: run the lucid interpreter using the old docker_lucid.sh wrapper.
 interp_docker:
 	@$(LUCID_SH) interp $(SRC)
 

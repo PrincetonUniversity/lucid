@@ -1,0 +1,12 @@
+{
+  "comment": "Non-byte-aligned bitfields (4-bit and 12-bit) parsed, incremented, and serialized back to raw wire bytes.",
+  "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
+  "events": [
+    {"type": "packet", "bytes": "5123aabbccddeeff11223344556608005041594c4f41442d44415441", "locations": ["0:1"], "timestamp": 0}
+  ],
+  "expected": {
+    "1": [
+      {"bytes": "5124aabbccddeeff11223344556608005041594c4f41442d44415441"}
+    ]
+  }
+}

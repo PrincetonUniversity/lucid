@@ -1,0 +1,32 @@
+{
+  "comment": "Continuous recirculation loop must not starve incoming packets (max time bounds the interpreter).",
+  "max time": 12000000,
+  "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
+  "events": [
+    {"name": "tick", "args": [], "locations": ["0:1"], "timestamp": 0},
+    {"name": "pkt_in", "args": [1], "locations": ["0:1"], "timestamp": 1000000},
+    {"name": "pkt_in", "args": [2], "locations": ["0:1"], "timestamp": 2000000},
+    {"name": "pkt_in", "args": [3], "locations": ["0:1"], "timestamp": 3000000},
+    {"name": "pkt_in", "args": [4], "locations": ["0:1"], "timestamp": 4000000},
+    {"name": "pkt_in", "args": [5], "locations": ["0:1"], "timestamp": 5000000},
+    {"name": "pkt_in", "args": [6], "locations": ["0:1"], "timestamp": 6000000},
+    {"name": "pkt_in", "args": [7], "locations": ["0:1"], "timestamp": 7000000},
+    {"name": "pkt_in", "args": [8], "locations": ["0:1"], "timestamp": 8000000},
+    {"name": "pkt_in", "args": [9], "locations": ["0:1"], "timestamp": 9000000},
+    {"name": "pkt_in", "args": [10], "locations": ["0:1"], "timestamp": 10000000}
+  ],
+  "expected": {
+    "0": [
+      {"name": "pkt_out", "args": [1]},
+      {"name": "pkt_out", "args": [2]},
+      {"name": "pkt_out", "args": [3]},
+      {"name": "pkt_out", "args": [4]},
+      {"name": "pkt_out", "args": [5]},
+      {"name": "pkt_out", "args": [6]},
+      {"name": "pkt_out", "args": [7]},
+      {"name": "pkt_out", "args": [8]},
+      {"name": "pkt_out", "args": [9]},
+      {"name": "pkt_out", "args": [10]}
+    ]
+  }
+}

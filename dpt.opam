@@ -29,7 +29,7 @@ depends: [
   "yojson" { = "2.2.2" }
   "pyml"
   "pprint"
-  "z3"
+  "z3" { = "4.13.3" }
   "pp" { <= "1.2.0" }
   "cstruct" { = "6.2.0" }
   "ppx_cstruct" { = "6.2.0" }

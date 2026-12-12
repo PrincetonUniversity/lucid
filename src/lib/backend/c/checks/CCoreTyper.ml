@@ -11,31 +11,18 @@ let dprint_endline x =
   else ()
 ;;
 
-type constr_var = 
-  | IVar of string
-  | IVal of int
-type constr = 
-  | Eq of string * constr_var
-
 type env =
 {
   vars : ty CidMap.t;
   tys  : ty CidMap.t;
-  idx_constrs : constr list;
   ret_ty : ty option;
-  builtin_checkers : (cid * builtin_checker_t) list 
-    (* checkers for builtin functions *)
-  (* tys  : ty CidMap.t; *)
-  (* list_sizes : int option CidMap.t  *)
 }
 
-let empty_env = 
+let empty_env =
   {
     vars = CidMap.empty;
     tys = CidMap.empty;
-    idx_constrs = [];
     ret_ty = None;
-    builtin_checkers = CCoreBuiltinCheckers.builtin_checkers;
   }
 ;;
 
@@ -67,78 +54,53 @@ let get_ty env cid =
   | Some ty -> ty
   | None -> raise (UnboundType cid)
 
-let add_constr env constr = 
-  {env with idx_constrs = constr::env.idx_constrs}
-
-let add_builtins env = 
+let add_builtins env =
   let params = CCoreBuiltinCheckers.builtin_vars () in
   let ids, tys = List.split params in
   let cids = List.map Cid.id ids in
   add_vars env cids tys
 ;;  
   
-(* unify just adds constraints to context for arrlenes *)
-let rec unify_arrlen env x y =
-  match x, y with 
-  | IConst x, IConst y -> 
-    if (x = y) then env
-    else ty_err "array index mismatch"
-  | IConst x, IVar v 
-  | IVar v , IConst x ->
-    add_constr env (Eq(Cid.name v, (IVal x)))
-  | IVar v, IVar w -> 
-    add_constr env (Eq(Cid.name v, (IVar (Cid.name w))))
+let unify_arrlen env x y =
+  if (x = y) then env
+  else ty_err "array index mismatch"
 ;;
 
-let rec unify_lists env f_unify xs ys = 
+let rec unify_lists env f_unify xs ys =
   List.fold_left2 f_unify env xs ys 
 ;;
 
-let list_equal f xs ys = 
-  List.length xs = List.length ys && List.for_all2 f xs ys
-
 let rec unify_raw_ty env rawty1 rawty2 : env = 
   match rawty1, rawty2 with
-  (* abstract types unify with their inner types *)
-  | TAbstract(_, {raw_ty = ty1}), TAbstract(_, {raw_ty = ty2}) -> 
-    unify_raw_ty env ty1 ty2
-  | TAbstract(_, {raw_ty = ty1}), ty2 
-  | ty1, TAbstract(_, {raw_ty = ty2}) -> 
-    unify_raw_ty env ty1 ty2
-  (* named types unify if their names and types are equal *)
-  | TPtr(t1, None), TPtr(t2, None) -> 
+  | TPtr(t1), TPtr(t2) ->
     unify_ty env t1 t2
-  | TPtr(t1, Some(l1)), TPtr(t2, Some(l2)) ->
+  | TList(t1, l1), TList(t2, l2) ->
     let env' = unify_ty env t1 t2 in
-    unify_arrlen env' l1 l2      
-  | TName cid1, TName cid2 -> 
+    unify_arrlen env' l1 l2
+  | TPacket, TPacket -> env
+  | TName(cid1, _), TName(cid2, _) ->
     if (not (Cid.equal cid1 cid2)) then 
       (ty_err "named types with different names");
     (* resolve and check the types, but skip if its extern *)
-    if is_textern (ty@@TName(cid1)) then env
-    else 
+    if is_textern (tname cid1) then env
+    else
       let ty1 = get_ty env cid1 in
       let ty2 = get_ty env cid2 in
       unify_ty env ty1 ty2
+  (* a named type unifies with a structural type by resolving the name to its
+     definition -- e.g. a record literal checked against a named record type
+     (mk_event's envelope), or a variant value against the named variant type *)
+  | TName(cid, _), _ when not (is_textern (tname cid)) ->
+    unify_raw_ty env (get_ty env cid).raw_ty rawty2
+  | _, TName(cid, _) when not (is_textern (tname cid)) ->
+    unify_raw_ty env rawty1 (get_ty env cid).raw_ty
   | TUnit, TUnit -> env
   | TBool, TBool -> env
-  | TEvent, TEvent -> env
-  | TEnum(variants1), TEnum(variants2) -> 
-      let ids1, _ = List.split variants1 in
-      let ids2, _ = List.split variants2 in
-      if not (list_equal (Cid.equal) ids1 ids2) then 
-        (raise (TypeError("enum types have different variants")));
-    env
+  | TVariant _, TVariant _ -> env
   | TBuiltin(cid1, tys1), TBuiltin(cid2, tys2) -> 
     if (not (Cid.equal cid1 cid2)) then 
       (ty_err "named types with different names");
     unify_lists env unify_ty tys1 tys2
-  | TBits{ternary=t1; len=l1}, TBits{ternary=t2; len=l2} -> 
-    if (t1 <> t2) then 
-      (ty_err("pat type vs bitstring type"));
-    if l1 <> l2 then 
-      ty_err ("pat/bitstring types with different lengths");
-    env
   | TInt l1, TInt l2 -> 
     if l1 <> l2 then 
       ty_err ("int types with different lengths ("^(string_of_int l1)^" vs "^(string_of_int l2));
@@ -155,9 +117,9 @@ let rec unify_raw_ty env rawty1 rawty2 : env =
     if (List.length tys1 <> List.length tys2) then 
       (ty_err("record types have different numbers of types"));        
     unify_lists env unify_ty tys1 tys2      
-  | TTuple(tys1), TTuple(tys2) -> 
-    if (List.length tys1 <> List.length tys2) then 
-      (ty_err ("record types have different numbers types"));    
+  | TTuple(tys1), TTuple(tys2) ->
+    if (List.length tys1 <> List.length tys2) then
+      (ty_err ("tuple types have different numbers of types"));
     unify_lists env unify_ty tys1 tys2      
   | TFun{arg_tys=arg_tys1; ret_ty=ret_ty1; func_kind=fk1}, TFun{arg_tys=arg_tys2; ret_ty=ret_ty2; func_kind=fk2} -> 
     if (fk1 <> fk2) then 
@@ -171,8 +133,8 @@ let rec unify_raw_ty env rawty1 rawty2 : env =
     if (not (List.for_all2 Cid.equal labels1 labels2)) then 
       ty_err "union types with different labels";
     unify_lists env unify_ty tys1 tys2
-  | (TUnit|TBool|TEvent|TInt _|TRecord _ | TTuple _ | TName _ | TPtr _ | TUnion _
-  | TFun _|TBits _|TEnum _|TBuiltin (_, _)), _ -> 
+  | (TUnit|TBool|TVariant _|TInt _|TRecord _ | TTuple _ | TName _ | TPtr _ | TList _ | TPacket | TUnion _
+  | TFun _|TBuiltin (_, _)), _ ->
       dprint_endline@@"type mismatch:\n"^(CCorePPrint.raw_ty_to_string rawty1)^"\nand\n"^(CCorePPrint.raw_ty_to_string rawty2);
       ty_err "type mismatch"
 
@@ -181,34 +143,12 @@ and unify_ty env ty1 ty2 : env =
 ;;
 
 (* derive the type of a value with constant sizes *)
-let rec infer_value value : value = 
-  let type_value value = (infer_value value).vty in 
-  let ty = match value.v with 
+let infer_value value : value =
+  let ty = match value.v with
   (* values may only have have const sizes *)
-  | VUnit -> tunit
-  | VInt{size} -> tint size 
+  | VInt{size} -> tint size
   | VBool _ -> tbool
-  | VRecord(labels, es) -> 
-    let ts = List.map type_value es in
-    trecord (List.combine labels ts)
-  | VTuple es -> 
-    let ts = List.map type_value es in
-    ttuple ts
-  | VList vs -> 
-    let ts = List.map type_value vs in
-    tlist (List.hd ts) (IConst (List.length ts))
-  | VBits{ternary; bits} -> ty@@TBits{ternary; len=sz@@List.length bits}
-  | VEvent _ -> tevent
   | VSymbol(_, ty) -> ty
-  | VUnion(label, inner_value, ty) ->
-    match (base_type ty).raw_ty with
-    | TUnion(labels, tys) -> (
-      let inf_inner_value = infer_value inner_value in
-      let expected_ty = List.assoc label (List.combine labels tys) in
-      let _ = unify_ty empty_env expected_ty inf_inner_value.vty in
-      ty
-    )
-    | _ -> ty_err "union value does not have the right type for the corresponding member of the union"
   in
   {value with vty=ty}
 ;;
@@ -238,48 +178,33 @@ let rec infer_exp env exp : env * exp =
           ty_err@@"cannot find type for unbound variable: "^(CCorePPrint.cid_to_string cid)
       in
       env, {exp with e=EVar cid; ety;}
-    | EAddr(cid) -> 
-      let ety = match CidMap.find_opt cid env.vars with
-        | Some ty -> tref ty
-        | None -> 
-          print_endline ("current env:\n"^(env_to_string env));      
-          ty_err@@"cannot find type for unbound variable: "^(CCorePPrint.cid_to_string cid)
-      in
-      env, {exp with e=EVar cid; ety;}
-    | EDeref(inner_exp) -> 
+    | EDeref(inner_exp) ->
       let env, inf_inner_exp = infer_exp env inner_exp in
-      if (is_tref inf_inner_exp.ety) then 
+      if (is_tref inf_inner_exp.ety) then
       (* inner exp should be a global, this is the inner type *)
-      env, {exp with e=EDeref(inner_exp); ety = extract_tref (inf_inner_exp.ety); }
+      env, {exp with e=EDeref(inf_inner_exp); ety = extract_tref (inf_inner_exp.ety); }
       else 
         ty_err (Printf.sprintf "tried to dereference a non reference type (%s : %s)" (CCorePPrint.exp_to_string inf_inner_exp) (CCorePPrint.ty_to_string inf_inner_exp.ety));
-    (* | ERecord{labels=None; es} ->        *)
-    | ETuple(es) -> 
+    | ETuple(es) ->
       let env, es' = infer_exps env es in
       let e = ETuple(es') in
       let ety = ttuple (List.map (fun exp -> exp.ety) es') in
       env, {exp with e; ety;}
+    | EList(es) ->
+      (* a fixed-length list literal: all elements must have the same type *)
+      let env, es' = infer_exps env es in
+      let ele_ty = (List.hd es').ety in
+      let env = List.fold_left (fun env e -> unify_ty env ele_ty e.ety) env es' in
+      env, {exp with e=EList(es'); ety=tlist ele_ty (List.length es')}
     | ERecord(labels, es) -> 
       let env, es' = infer_exps env es in
       let e =ERecord(labels, es') in
       let ety = trecord (List.combine labels (List.map (fun exp -> exp.ety) es')) in
       env, {exp with e; ety;}
-    | EUnion(label, exp, union_ty) -> 
-      let env, inf_exp = infer_exp env exp in
-      let env = match (base_type union_ty).raw_ty with 
-        | TUnion(labels, tys) -> 
-          let expected_ty = List.assoc label (List.combine labels tys) in
-          let env = unify_ty env expected_ty inf_exp.ety in
-          env
-        | _ -> 
-          ty_err "union exp does not have the right type for the corresponding member of the union"
-      in
-      env, {exp with e=EUnion(label, inf_exp, union_ty); ety=union_ty}
-    
-    | ECall{f; call_kind=CEvent} ->
+    | ECall{f; call_kind=CVariant} ->
       let env, inf_f = infer_exp env f in
       (* todo: this unify is kind of weird? *)
-      if (is_tevent inf_f.ety) then unify_ty env exp.ety tevent, exp
+      if (is_tevent inf_f.ety) then unify_ty env exp.ety tevent_variant, exp
       else (
         dprint_endline ("current env: ");
         dprint_endline (env_to_string env);
@@ -328,10 +253,14 @@ let rec infer_exp env exp : env * exp =
 
 (* derive the type for an operation expression *)
 and infer_eop env op (args : exp list) : env * op * exp list * ty = match op, args with 
-  | Not, [exp] 
-  | Neg, [exp] -> (* shouldn't either not or neg be an arith/bitwise op? *)
+  | Not, [exp] ->
     let env, inf_exp = infer_exp env exp in
     unify_ty env tbool inf_exp.ety, op, [inf_exp], tbool
+  | Neg, [exp] ->
+    let env, inf_exp = infer_exp env exp in
+    if (not (is_tint inf_exp.ety)) then
+      ty_err "negation on non-int";
+    env, op, [inf_exp], inf_exp.ety
   | And, [exp1; exp2] | Or, [exp1; exp2] ->
     let env, inf_exp1 = infer_exp env exp1 in
     let env, inf_exp2 = infer_exp env exp2 in
@@ -354,7 +283,7 @@ and infer_eop env op (args : exp list) : env * op * exp list * ty = match op, ar
     let env, inf_exp1 = infer_exp env exp1 in
     let env, inf_exp2 = infer_exp env exp2 in    
     match inf_exp1.ety.raw_ty with 
-      | TPtr(_, _) -> 
+      | TPtr(_) ->
         (* allow pointer arithmetic if t1 is a ref type. *)
         env, op, [inf_exp1; inf_exp2], inf_exp1.ety
       | _ -> 
@@ -381,9 +310,8 @@ and infer_eop env op (args : exp list) : env * op * exp list * ty = match op, ar
     let env, inf_exp2 = infer_exp env exp2 in
     if (not (is_tint inf_exp1.ety)) then 
       raise (TypeError("shift on non-int"));
-    if (not (is_tint inf_exp2.ety)) then 
+    if (not (is_tint inf_exp2.ety)) then
       raise (TypeError("shift by non-int"));
-    let env = unify_ty env inf_exp1.ety inf_exp2.ety in
     env, op, [inf_exp1; inf_exp2], inf_exp1.ety
   | Slice(hi, lo), [exp] -> 
     let env, inf_exp = infer_exp env exp in
@@ -404,10 +332,10 @@ and infer_eop env op (args : exp list) : env * op * exp list * ty = match op, ar
     let size2 = extract_tint_size inf_exp2.ety in
     env, op, [inf_exp1; inf_exp2], tint (size1 + size2)
 
-  | Cast(new_ty), [exp] when (is_tint new_ty || is_tenum new_ty) ->
-    (* casting from int <--> int and int <--> enum is allowed  *)
+  | Cast(new_ty), [exp] when is_tint (base_type new_ty) ->
+    (* casting from int to int is allowed, including to a named int type *)
     let env, inf_exp = infer_exp env exp in
-    if ((not (is_tint inf_exp.ety)) && (not (is_tenum inf_exp.ety))) then 
+    if (not (is_tint inf_exp.ety)) then 
       raise (TypeError("cast from int to non-int"));
     env, op, [inf_exp], new_ty
   | Cast(new_ty), [exp] when is_tref new_ty -> 
@@ -427,31 +355,21 @@ and infer_eop env op (args : exp list) : env * op * exp list * ty = match op, ar
         env, op, inf_args, ty@@TInt size
       | _ -> ty_err "In the CCore backend, hash op takes a seed and 1 argument (which may be a compound)"
     )
-  | PatExact, [exp] -> 
-    let env, inf_exp = infer_exp env exp in
-    if (not (is_tint inf_exp.ety)) then 
-      raise (TypeError("int-to-pat of non-int"));
-    env, op, [inf_exp], tpat (extract_tint_size inf_exp.ety)
-  | PatMask, [exp_val; exp_mask] -> 
-    let env, inf_exp_val = infer_exp env exp_val in
-    let env, inf_exp_mask = infer_exp env exp_mask in
-    if (not (is_tint inf_exp_val.ety)) then 
-      raise (TypeError("int-to-pat val of non-int"));
-    if (not (is_tint inf_exp_mask.ety)) then 
-      raise (TypeError("int-to-pat mask of non-int"));
-    let env = unify_ty env inf_exp_val.ety inf_exp_mask.ety in
-    env, op, [inf_exp_val; inf_exp_mask], tpat (extract_tint_size inf_exp_val.ety)
   | Project id, [exp] -> (
     let env, inf_exp = infer_exp env exp in
-    if not (is_trecord inf_exp.ety or is_tunion inf_exp.ety) then (
-      let ty1 = inf_exp.ety in
-      let ty2 = trecord [id, inf_exp.ety] in
+    (* resolve a named record/union (e.g. projecting `ev.data` of the named
+       envelope type) to its definition before reading the field *)
+    let rec_ety = match inf_exp.ety.raw_ty with
+      | TName(cid, _) when not (is_textern inf_exp.ety) -> get_ty env cid
+      | _ -> inf_exp.ety
+    in
+    if not (is_trecord rec_ety || is_tunion rec_ety) then (
+      let ty1 = rec_ety in
+      let ty2 = trecord [id, rec_ety] in
       dprint_endline@@"type mismatch in project:\n"^(CCorePPrint.ty_to_string ty1)^"\nand\n"^(CCorePPrint.ty_to_string ty2);
       ty_err "type mismatch"
     );
-    dprint_endline ("inf exp: "^CCorePPrint.exp_to_string inf_exp);
-    dprint_endline ("inf exp ty: "^CCorePPrint.ty_to_string inf_exp.ety);
-    let inf_labels, inf_tys = extract_trecord_or_union (base_type inf_exp.ety) in
+    let inf_labels, inf_tys = extract_trecord_or_union (base_type rec_ety) in
     let inf_label_names = List.map Cid.name inf_labels in
     let labels_tys = List.combine inf_label_names inf_tys in
     let inf_ty = List.assoc_opt (Cid.name id) labels_tys in
@@ -470,13 +388,48 @@ and infer_eop env op (args : exp list) : env * op * exp list * ty = match op, ar
       | Some ty -> env, op, [inf_exp], ty
       | None -> raise (UnboundField (Id.create (string_of_int idx)))
   )
+  | Idx, [arr; idx] -> (
+    let env, inf_arr = infer_exp env arr in
+    let env, inf_idx = infer_exp env idx in
+    if (not (is_tint inf_idx.ety)) then
+      ty_err "vector index must be an int";
+    if (not (is_tlist inf_arr.ety)) then
+      ty_err "indexed expression is not a vector/array";
+    let elem_ty = extract_tlist inf_arr.ety |> fst in
+    env, op, [inf_arr; inf_idx], elem_ty
+  )
+  | Peek read_ty, [bs] -> (
+    let env, inf_bs = infer_exp env bs in
+    if (not (is_tpacket inf_bs.ety)) then ty_err "peek expects a bytes argument";
+    env, op, [inf_bs], read_ty
+  )
+  | Read read_ty, [bs] -> (
+    let env, inf_bs = infer_exp env bs in
+    if (not (is_tpacket inf_bs.ety)) then ty_err "read expects a bytes argument";
+    env, op, [inf_bs], read_ty
+  )
+  | Skip _, [bs] -> (
+    let env, inf_bs = infer_exp env bs in
+    if (not (is_tpacket inf_bs.ety)) then ty_err "skip expects a bytes argument";
+    env, op, [inf_bs], tunit
+  )
+  | BytesOk, [bs] -> (
+    let env, inf_bs = infer_exp env bs in
+    if (not (is_tpacket inf_bs.ety)) then ty_err "bytes_ok expects a bytes argument";
+    env, op, [inf_bs], tbool
+  )
+  | Write write_ty, [bs; v] -> (
+    let env, inf_bs = infer_exp env bs in
+    let env, inf_v = infer_exp env v in
+    if (not (is_tpacket inf_bs.ety)) then ty_err "write expects a bytes argument";
+    let env = unify_ty env write_ty inf_v.ety in
+    env, op, [inf_bs; inf_v], tunit
+  )
   | _,_-> ty_err "error type checking Eop"
 ;;
 
 let unify_pat env exp pat = 
   match pat with 
-    | PVal v when is_tenum v.vty -> 
-      unify_ty env v.vty exp.ety
     | PVal v -> 
       let v_sz_opt = bitsizeof_ty v.vty in
       let e_sz_opt = bitsizeof_ty exp.ety in
@@ -486,9 +439,15 @@ let unify_pat env exp pat =
           then ty_err@@"the expression"^(CCorePPrint.exp_to_string exp)^" and the pattern matched against it ("^(CCorePPrint.pat_to_string pat)^" have different types"
           );    
       env
+    | PMask{width} ->
+      if (bitsizeof_ty exp.ety <> Some width) then
+        ty_err "the expression and the masked pattern matched against it have different widths";
+      env
     | PWild ty -> unify_ty env ty exp.ety
-    | PEvent{event_id} -> 
-      let ev_exp = evar event_id tevent in
+    | PVariant{event_id} ->
+      (* a variant pattern matches the variant (the envelope's `data`), not the
+         envelope -- callers project `ev.data` before matching *)
+      let ev_exp = evar event_id tevent_variant in
       unify_ty env ev_exp.ety exp.ety
 let unify_pats env exps pats = 
   List.fold_left2 unify_pat env exps pats
@@ -505,37 +464,38 @@ let rec infer_statement env (stmt:statement) =
     let env = unify_ty env ty inf_exp.ety in
     let env = add_var env cid ty in
     env, {stmt with s=SAssign(OLocal(cid, ty), inf_exp)}
-  (* declare multiple variables, unpack tuple, assign to variables *)
-  | SAssign(OTupleLocal(ids, tys), exp) -> 
+  (* declare multiple variables, unpack tuple, assign to variables. We type-check
+     against the RHS's tuple *type* (its component types), NOT by destructuring the
+     RHS expression -- the RHS may be a call (e.g. Table.lookup) that has no literal
+     components to pair with. CCoreCForm lowers the unpack to a temp + projections. *)
+  | SAssign(OTupleLocal(ids, tys), exp) ->
     let env, inf_exp = infer_exp env exp in
-    if (not@@is_ttuple inf_exp.ety) then 
-      raise (TypeError("only tuples can be unpacked with a multi-assign"));
-    let inf_exps = flatten_tuple inf_exp in
-    if (List.length ids <> List.length inf_exps) then 
-      raise (LengthMismatch(List.length ids, List.length inf_exps));
-    let env = unify_lists env unify_ty tys (List.map (fun exp -> exp.ety) inf_exps) in
+    let comp_tys = match (base_type inf_exp.ety).raw_ty with
+      | TTuple ts -> ts
+      | _ -> raise (TypeError("only tuples can be unpacked with a multi-assign")) in
+    if (List.length ids <> List.length comp_tys) then
+      raise (LengthMismatch(List.length ids, List.length comp_tys));
+    let env = unify_lists env unify_ty tys comp_tys in
     let env = add_vars env ids tys in
-    let inf_exp = {inf_exp with e=ETuple(inf_exps)} in
     env, {stmt with s=SAssign(OTupleLocal(ids, tys), inf_exp)}
   | SAssign(OTupleAssign(lexps), exp) ->
     let env, inf_lexps = infer_lists env infer_exp lexps in
     (* assigning to existing multiple variables from a tuple-type expression *)
     let env, inf_exp = infer_exp env exp in
-    if (not@@is_ttuple inf_exp.ety) then 
-      raise (TypeError("only tuples can be unpacked with a multi-assign"));
-    let inf_exps = flatten_tuple inf_exp in
-    if (List.length inf_lexps <> List.length inf_exps) then 
-      raise (LengthMismatch(List.length inf_lexps, List.length inf_exps));
+    let comp_tys = match (base_type inf_exp.ety).raw_ty with
+      | TTuple ts -> ts
+      | _ -> raise (TypeError("only tuples can be unpacked with a multi-assign")) in
+    if (List.length inf_lexps <> List.length comp_tys) then
+      raise (LengthMismatch(List.length inf_lexps, List.length comp_tys));
     (* make sure all the variables are already declared in the environment *)
-    let env = unify_lists env unify_ty (List.map (fun exp -> exp.ety) inf_lexps) (List.map (fun exp -> exp.ety) inf_exps) in
-    let inf_exp = {inf_exp with e=ETuple(inf_exps)} in
+    let env = unify_lists env unify_ty (List.map (fun exp -> exp.ety) inf_lexps) comp_tys in
     env, {stmt with s=SAssign(OTupleAssign(inf_lexps), inf_exp)}
   | SAssign(OAssign(lexp), exp) ->(
     let env, inf_lexp = infer_exp env lexp in
     let env, inf_exp = infer_exp env exp in
-    try 
+    try
       let env = unify_ty env inf_lexp.ety inf_exp.ety in
-      env, {stmt with s=SAssign(OAssign(lexp), exp)}
+      env, {stmt with s=SAssign(OAssign(inf_lexp), inf_exp)}
     with TypeError(str) -> 
       print_endline ("statement: "^(CCorePPrint.statement_to_string stmt));
       print_endline ("ty 1: "
@@ -575,7 +535,7 @@ let rec infer_statement env (stmt:statement) =
         let inner_env = 
           List.fold_left (fun env pat -> 
             match pat with 
-            | PEvent{params} -> 
+            | PVariant{params} -> 
               let env = add_vars env (List.map (fun f -> f|> fst) params) (List.map snd params) in
               env
             | _ -> env
@@ -602,29 +562,19 @@ let rec infer_statement env (stmt:statement) =
     env, {stmt with s=SRet(Some({inf_exp with ety=env_ret_ty}))}
   )
   | SRet(None) -> env, stmt
-  | SFor{idx; bound; stmt; guard} -> 
+  | SFor{idx; bound; stmt} -> 
     (* add the index to the env *)
     let env = add_var env (idx) (tint 32) in
-    (* add the guard to the env *)
-    let env = match guard with 
-      | None -> env
-      | Some(guard_id) -> add_var env (guard_id) tbool
-    in
-    (* TODO: add constraint idx < bound --  only while inside of new environment? *)
     let env', inf_stmt = infer_statement env stmt in
     let env = {env' with vars=env.vars} in
-    env, {stmt with s=SFor{idx; bound; stmt=inf_stmt; guard}}
+    env, {stmt with s=SFor{idx; bound; stmt=inf_stmt}}
   
   | SForEver stmt -> 
     let env, inf_stmt = infer_statement env stmt in
     env, {stmt with s=SForEver(inf_stmt)}
 ;;
 
-let rec infer_decl env decl : env * decl option = 
-  (* dprint_endline ("inferring decl: ");
-  dprint_endline (CCorePPrint.decl_to_string decl);
-  dprint_endline ("current env: ");
-  dprint_endline (env_to_string env); *)
+let rec infer_decl env decl : env * decl option =
   match decl.d with 
   | DVar(id, ty, Some(exp)) when is_tbuiltin_any ty -> (
     let constr_exp = extract_ecall exp |> fst in
@@ -638,19 +588,12 @@ let rec infer_decl env decl : env * decl option =
   )
   | DVar(id, ty, Some(arg)) -> (
     match ty.raw_ty with 
-    | TPtr(_, None) -> 
+    | TPtr(_) ->
       (* if this a pointer to a single cell, the other side is a single value *)
       let env, inf_arg = infer_exp env arg in
       let env = unify_ty env ty (tref inf_arg.ety) in
       let env = add_var env (id) ty in
       env, {decl with d=DVar(id, ty, Some(inf_arg))} |> Option.some
-    | TPtr(_, Some(_)) -> (
-      (* if this is an array, the rhs must also be an array *)
-      let env, inf_arg = infer_exp env arg in
-      let env = unify_ty env ty inf_arg.ety in
-      let env = add_var env (id) ty in
-      env, {decl with d=DVar(id, ty, Some(inf_arg))} |> Option.some
-    )
     | _ -> (
       (* anything else is fine too without a special case *)
       let env, inf_arg = infer_exp env arg in
@@ -658,20 +601,23 @@ let rec infer_decl env decl : env * decl option =
       let env = add_var env (id) ty in
       env, {decl with d=DVar(id, ty, Some(inf_arg))} |> Option.some
     )
-    (* | _ -> ty_err "a toplevel variable must be a reference / global" *)
   )
   | DVar(id, ty, None) -> (* extern variable, nothing to check *)
     let env = add_var env (id) ty in
     env, decl |> Option.some
-  | DTy(cid, Some(ty)) -> 
+  | DTy(cid, Some(ty)) ->
     let env = add_ty env cid ty in
+    (* register variant constructors so CVariant calls and PVariant patterns resolve *)
+    let env = match (base_type ty).raw_ty with
+      | TVariant sigs ->
+        List.fold_left
+          (fun env (ctor, _, _) -> add_var env ctor (base_type ty))
+          env sigs
+      | _ -> env
+    in
     env, decl |> Option.some
   | DTy(cid, None) ->
     let env = add_extern_ty env cid in
-    env, decl |> Option.some
-  | DEvent{evconstrid} -> 
-    (* just add the event type to the var_ty table *)
-    let env = add_var env (evconstrid) tevent in
     env, decl |> Option.some
   | DFun(fun_kind, id, ret_ty, params, BStatement(statement)) -> 
     (* set up the environment *)
@@ -690,17 +636,16 @@ let rec infer_decl env decl : env * decl option =
       else env
     in
     env, {decl with d=DFun(fun_kind, id, ret_ty, params, BStatement(inf_stmt))} |> Option.some
-  | DFun(fun_kind, id, ret_ty, params, BExtern) -> 
-    let fun_ty = tfun_kind fun_kind (List.map snd params) ret_ty  in
+  | DFun(fun_kind, id, ret_ty, params, BForiegn _) -> 
+    (* foreign body, typed signature *)
+    let fun_ty = tfun_kind fun_kind (List.map snd params) ret_ty in
     let env = add_var env (id) fun_ty in
     env, decl |> Option.some
-  | DFun(FForiegn, id, ret_ty, params, BForiegn _) -> 
-    let fun_ty = tfun_kind FForiegn (List.map snd params) ret_ty in
-    let env = add_var env (id) fun_ty in
-    env, decl |> Option.some
-  | DFun(_, _, _, _, BForiegn _) -> 
-    ty_err "foriegn functions must be declared as type foriegn"
   | DForiegn _ -> env, decl |> Option.some
+  | DEnum(pairs) ->
+    (* each member is a named int constant *)
+    let env = List.fold_left (fun env (cid, _) -> add_var env cid tenum_member) env pairs in
+    env, decl |> Option.some
 
 and infer_decls env decls : env * decl list =
 
@@ -714,9 +659,7 @@ and infer_decls env decls : env * decl list =
     | None -> env, inf_decls
 
 
-(* let pervasives =  *)
-
-let check decls = 
+let check decls =
   snd@@infer_decls (add_builtins empty_env) decls
 ;;
 

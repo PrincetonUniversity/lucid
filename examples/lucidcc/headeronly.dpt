@@ -1,0 +1,7 @@
+// Packet event without Payload.t: echoes only the 14-byte Ethernet header and
+// drops the rest of the input packet.
+packet event ethhdr(int<48> dst, int<48> src, int<16> ety);
+
+handle ethhdr(int<48> dst, int<48> src, int<16> ety) {
+    generate_port(ingress_port, ethhdr(dst, src, ety));
+}

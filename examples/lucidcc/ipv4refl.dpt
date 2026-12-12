@@ -1,0 +1,8 @@
+// Reflects IPv4 frames (ethertype 0x0800 = 2048) with swapped MACs; drops everything else.
+packet event ethpkt(int<48> dst, int<48> src, int<16> ety, Payload.t pl);
+
+handle ethpkt(int<48> dst, int<48> src, int<16> ety, Payload.t pl) {
+    if (ety == 2048) {
+        generate_port(ingress_port, ethpkt(src, dst, ety, pl));
+    }
+}

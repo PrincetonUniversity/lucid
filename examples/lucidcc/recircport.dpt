@@ -1,0 +1,14 @@
+// Tests ingress_port on external packets vs. recirculated events (port 196).
+// pkt reports its ingress port and recirculates bg, which reports port 196.
+event pkt(int<32> x);
+event bg(int<32> x);
+event report(int<32> port_in, int<32> x);
+
+handle pkt(int<32> x) {
+    generate_port(1, report(ingress_port, x));
+    generate(bg(x));
+}
+
+handle bg(int<32> x) {
+    generate_port(1, report(ingress_port, x));
+}

@@ -46,6 +46,11 @@ examples/tofino_apps/__testbuilds/
 examples/tofino_apps/builds
 lucidCompilerOut/
 lucid_tofino_build/
+test/lucidcc/_pcaps/
+test/lucidcc/_rawsock_build/
+test/ltf/_work/
+test/bench_lucidcc/**/_work/
+__pycache__/
 
 # Compiled binaries
 dpt
@@ -63,4 +68,6 @@ dptf
 *.bbl
 *.blg
 *.out
+# (but not the expected outputs of the p4 bmv2 example tests)
+!examples/p4_bmv2_examples/expected_output/*.out
 *.pdf

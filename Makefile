@@ -25,7 +25,7 @@ DEV_DEPENDENCIES = \
 merlin \
 ocamlformat
 
-.PHONY: test promote test-promote test-cc clean release-macos release-linux
+.PHONY: test promote test-promote test-cc test-cc-rawsock test-ltf test-ltf-dpdk test-ltf-dpdk-container clean release-macos release-linux
 
 default:
 	dune build src/bin/interpMain.exe
@@ -36,6 +36,8 @@ default:
 	cp -f _build/default/src/bin/lucidcc.exe lucidcc
 	dune build src/bin/lucidSwitch.exe
 	cp -f _build/default/src/bin/lucidSwitch.exe lucidSwitch
+	dune build src/bin/lucidEncode.exe
+	cp -f _build/default/src/bin/lucidEncode.exe lucidEncode
 
 mac-release:
 	./scripts/builds/build_macos_release.sh
@@ -75,9 +77,29 @@ test-promote: default
 	python3 ./test/runtests.py
 	cp test/output/* test/expected/
 
-# c compiler tests
-test-cc: default
-	python3 ./test/runtests.py --lucidcc
+# check for expected c output + pcap test cases
+test-cc:
+	python3 ./test/lucidcc/test_compiler.py
+	python3 ./test/lucidcc/test_pcap.py
+
+# c compiler raw-socket driver tests (veth on Linux, feth on macOS; needs root)
+test-cc-rawsock: default
+	python3 ./test/lucidcc/test_rawsock.py --gen
+	sudo python3 ./test/lucidcc/test_rawsock.py
+
+# lucid test framework: execution tests (test/ltf/cases, programs in examples/lucidcc) on the interpreter
+test-ltf: default
+	python3 ./test/ltf/ltf.py suite examples/lucidcc test/ltf/cases --test interp
+
+# test for expected outputs on interpreter and c compiler with dpdk; 
+# validate the compiler against the interpreter for other programs
+# requires DPDK: run in the docker/dev container if you don't have it
+test-ltf-dpdk: default
+	python3 ./test/ltf/ltf.py suite examples/lucidcc test/ltf/cases --test interp,dpdk --validate dpdk
+
+# run the test inside the included container
+test-ltf-dpdk-container: default
+	python3 ./test/ltf/ltf.py --container suite examples/lucidcc test/ltf/cases --test interp,dpdk --validate dpdk
 
 # tofino compiler tests
 # test compilation to P4 only
@@ -116,3 +138,4 @@ clean:
 	rm -f dptc
 	rm -f test/testing.exe
 	rm -f lucidcc
+	rm -f lucidEncode

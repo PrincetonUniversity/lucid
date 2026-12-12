@@ -1,0 +1,7 @@
+// Sub-byte fields: 4-bit `ver` and 12-bit `len` packed into the first 2 bytes.
+// Increments `len` and reflects the frame with its payload.
+packet event hdr(int<4> ver, int<12> len, int<48> dst, int<48> src, int<16> ety, Payload.t pl);
+
+handle hdr(int<4> ver, int<12> len, int<48> dst, int<48> src, int<16> ety, Payload.t pl) {
+    generate_port(ingress_port, hdr(ver, len + 1, dst, src, ety, pl));
+}
