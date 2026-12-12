@@ -120,7 +120,7 @@ def stop_captures(caps):
 
 
 def replay(pairs, ports, case_dir):
-    """send all port's inputs at their pcap timestamps"""
+    """send all ports' inputs at their pcap timestamps"""
     socks, timeline = {}, []
     for (a, b), port in zip(pairs, ports):
         path = os.path.join(case_dir, "encoded", f"in_{port}.pcap")

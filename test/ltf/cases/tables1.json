@@ -1,5 +1,5 @@
 {
-  "comment": "Table lookups and installs from handlers: a miss installs hit_acn(3) for its key; do_install adds an entry (hit_acn(2)).",
+  "comment": "Table lookups and runtime installs from handlers (both on miss and via explicit install events).",
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [
     {"name": "do_match", "args": [5], "locations": ["0:1"], "timestamp": 0},

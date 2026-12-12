@@ -1,5 +1,5 @@
 {
-  "comment": "An exact table with room for 2 entries. A second install of a key changes nothing; update changes an entry; update and remove of a missing key change nothing; an install into the full table is rejected; a removed key misses and frees its slot.",
+  "comment": "Exact table lifecycle (2 entries): duplicate install, update, missing update/remove, full-table rejection, and slot reuse after remove.",
   "max time": 24000000,
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [

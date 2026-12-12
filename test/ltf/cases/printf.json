@@ -1,5 +1,5 @@
 {
-  "comment": "Each packet is printed and reflected. The second input is raw bytes, so it goes through the program's parser.",
+  "comment": "Prints and reflects packets, including raw-byte input through the parser.",
   "max time": 10000000,
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [

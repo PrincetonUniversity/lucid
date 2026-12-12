@@ -1,5 +1,5 @@
 {
-  "comment": "Miss before the install, hit after it; other keys still miss. Every query result goes out port 1, whichever port the query came in on.",
+  "comment": "Basic table install and lookup: miss before install, hit after, unrelated keys still miss.",
   "max time": 10000000,
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [

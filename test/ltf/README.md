@@ -1,13 +1,49 @@
 # Lucid test framework (ltf)
 
-`ltf.py` Tests a program compiled with `lucidcc` against an 
-expected output trace, or against the output of the interpreter.
+`ltf.py` runs Lucid programs against expected output traces, or validates a compiled target against the interpreter.
+
+## Usage
+
+The easiest way to run the suite is through `make`:
+
+```sh
+make test-ltf                 # check expected outputs on the interpreter
+make test-ltf-dpdk            # check expected outputs and validate dpdk against interp
+make test-ltf-dpdk-container  # same, running DPDK in the docker/dpdk container
+```
+
+You can also invoke `ltf.py` directly to run a single case or a filtered subset of a suite:
+
+```sh
+./test/ltf/ltf.py run PROGRAM.dpt CASE.json [--test T] [--validate T]
+./test/ltf/ltf.py suite examples/lucidcc test/ltf/cases [--test T] [--validate T]
+```
+
+There are two check modes:
+
+- `--validate T`: compares the output of Lucid programs run in the interpreter, against the output of Lucid programs compiled by the target backend. Both output packets and `printf` lines must match. For validate, a test case only has to define inputs. 
+- `--test T`: checks the output of Lucid programs compiled by the given target against expected outputs defined in the test cases. 
+
+Packet comparison checks raw wire bytes per port in order; timestamps are ignored.
+
+
+## Targets
+
+- `interp`: the Lucid interpreter (`dpt`).
+- `dpdk`: compiles the program with `lucidcc --dpdk`, runs its output using `net_af_packet` over veth pairs. This requires DPDK to run.
+
+### Other arguments and options
+
+- `--container`: to run tests in the `docker/dpdk` image, if you don't have DPDK. 
+- `--dpt`, `--lucidencode`, and `--lucidcc`: paths for these Lucid toolchain binaries, ltf looks for them in the repo root by default.
+- Multiple targets: the `T` target argument can also be a list of targets.
+- `--work DIR`: save intermediate data to the given DIR, do not delete it when completed.
+
 
 ## Test cases
 
-A test case is an interpreter spec with a single-node topology, 
-an `events` block defining input events, and an `expected` block 
-defining expected outputs on each port. For example:
+A test case is a single-node interpreter spec, the same as Lucid has always used, where the `events` block lists inputs. An optional `expected` block gives a map of expected outputs per port:
+
 ```json
 {
   "max time": 10000000,
@@ -22,44 +58,20 @@ defining expected outputs on each port. For example:
 }
 ```
 
-- **Control commands** (`Table.install`, ...) aren't supported. Use ordinary events instead as in `examples/lucidcc/tables_install.dpt`.
+In a suite, `<prog>.json` in the cases directory runs against `<prog>.dpt` in the programs directory.
 
-- **What's checked is chosen on the command line:**
-  - `--test T[,T...]` checks each case's `expected` block on the targets. Cases without
-    one aren't tested. This is the default, as `--test interp`.
-  - `--validate T[,T...]` is compiler validation: it compares the targets (not `interp`)
-    with the interpreter, on every case, ignoring `expected` blocks. The targets' outputs
-    and printf lines must match the interpreter's.
-  - Each case runs once per target, whichever checks use it. A case without `expected`
-    only gets checked by `--validate`.
+You can run multiple tests on a single program by adding a suffix to the jsons, i.e., all the test case files with the pattern `<prog>[.<variant>].json` will run against `<prog>.dpt`.
 
-## Comparison
 
-Comparison checks wire bytes per port, ordered. Timestamps are not considered.
-Compiler validation (`--validate`) also compares printf lines, in order.
+## Limitations
 
-## Directories + usage
+Control commands (`Table.install`, etc.) are not supported in `ltf` test cases. Trigger table operations from regular events instead (see `examples/lucidcc/tables_install.dpt`).
 
-- `ltf.py` test runner, uses lucidEncode and dpt (and lucidcc, for dpdk)
-- `run_dpdk_test.py` internal to `ltf.py`: the dpdk target's executor, which `ltf.py` runs on the 
-  work dirs it prepares (not meant to be run directly)
-- `cases/<prog>[.<variant>].json` runs against `<prog>.dpt` in the programs dir (the `make`
-  targets use `examples/lucidcc`, shared with `test/lucidcc`).
-- `_work/<case>/` untracked staging dir:
-  - `encoded/`: test cases run through `lucidEncode`;
-  - `<target>/`: `out_<port>.pcap`, `prints.txt`, and the raw tool output.
+Only the `dpdk` target is currently supported. Other targets from the c backend, such as for raw sockets, and the tofino backend, need to be integrated.
 
-```sh
-./test/ltf/ltf.py run PROGRAM.dpt CASE.json [--test T,...] [--validate T,...] [--work DIR]   # one case
-make test-ltf                                                    # --test interp
-make test-ltf-dpdk                                               # --test interp,dpdk --validate dpdk
-make test-ltf-dpdk-container                                     # the same, with DPDK in the docker/dpdk image
-./test/ltf/ltf.py suite examples/lucidcc test/ltf/cases [-k NAME] [--test T,...] [--validate T,...]   # a subset
-```
+## Layout
 
-The runner finds `dpt` and `lucidEncode` at the repo root (where `make` puts them), or else on `PATH`. 
-Use `--dpt` and `--lucidencode` to point it elsewhere.
-
-Targets:
-- `interp`: the interpreter's simulator.
-- `dpdk`: compiled with `lucidcc --dpdk`, then run with `net_af_packet` + veths for every port. By default it runs directly, which needs Linux with DPDK and root or sudo (e.g., inside the `docker/dev` container). With `--container` (before `run` or `suite`), it runs in the `docker/dpdk` image. Inputs are replayed at timestamps, the switch stops 1s after last input. Driver drops fail the test (parse drops don't: a parser's `drop` is the program's). Every input and output frame must be at least 14 bytes (an ethernet header) to cross a veth.
+- `ltf.py`: the test runner.
+- `run_dpdk_test.py`: internal helper invoked by `ltf.py` to run the `dpdk` target.
+- `cases/`: test case JSON specs.
+- `_work/<case>/`: untracked staging directory containing `encoded/` (`lucidEncode` output) and `<target>/` (`out_<port>.pcap`, `prints.txt`, and raw tool output).

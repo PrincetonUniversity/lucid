@@ -1,5 +1,5 @@
 {
-  "comment": "Ethernet reflector: swap the MACs and send each packet back out the port it came in on. The last input is raw bytes, so it goes through the program's parser.",
+  "comment": "Ethernet reflector that swaps MACs and reflects packets out the ingress port, including raw-byte input through the parser.",
   "max time": 10000000,
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [

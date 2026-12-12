@@ -1,5 +1,5 @@
 {
-  "comment": "No Payload.t: the output is only the 14-byte ethernet header; the input's tail is dropped.",
+  "comment": "Header-only packet event (no Payload.t): outputs only the 14-byte Ethernet header and drops trailing bytes.",
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [
     {"type": "packet", "bytes": "aabbccddeeff11223344556608005041594c4f41442d44415441", "locations": ["0:1"], "timestamp": 0}

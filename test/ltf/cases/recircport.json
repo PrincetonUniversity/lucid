@@ -1,5 +1,5 @@
 {
-  "comment": "pkt(x) reports the port it arrived on, then recirculates bg(x), which reports the recirculation port, 196. All reports go out port 1.",
+  "comment": "Verifies ingress_port on external packets and on recirculated background events (port 196).",
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [
     {"name": "pkt", "args": [7], "locations": ["0:1"], "timestamp": 0},

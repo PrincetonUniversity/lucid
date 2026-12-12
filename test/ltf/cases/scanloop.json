@@ -1,5 +1,5 @@
 {
-  "comment": "An endless recirculation (tick) must not starve arriving packets: every pkt_in(x) still gets its pkt_out(x) out port 0, in order. \"max time\" bounds the interpreter, whose simulation would otherwise never run out of tick events.",
+  "comment": "Continuous recirculation loop must not starve incoming packets (max time bounds the interpreter).",
   "max time": 12000000,
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [

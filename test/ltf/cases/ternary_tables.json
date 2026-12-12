@@ -1,5 +1,5 @@
 {
-  "comment": "A ternary table with room for 4 entries. The highest priority match wins, whatever the install order; equal priorities go to the first installed. An install of an existing (key & mask, mask, priority) changes nothing; the same key and mask at another priority is another entry. Then a rejected install into the full table, update, update and remove of missing entries, and removes that uncover lower entries.",
+  "comment": "Ternary table semantics (4 entries): priority ordering, tie-breaking, duplicate/full-table handling, updates, and removes uncovering lower-priority entries.",
   "max time": 30000000,
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [

@@ -1,5 +1,5 @@
 {
-  "comment": "A NAT: the first inside packet from an address adds a mapping (the identity hash<4>(1, ip, port): the low 4 bits of the port), the second finds it; outside packets look the mapping up (port 8 is mapped, 5 is not).",
+  "comment": "NAT: inside packets install and reuse mappings; outside packets hit mapped ports and miss unmapped ones.",
   "topology": {"nodes": {"0": {"ports": {"196": {"type": "recirc"}}}}, "links": []},
   "events": [
     {"name": "inside_packet", "args": ["0x0a000001", 1000], "locations": ["0:1"], "timestamp": 0},

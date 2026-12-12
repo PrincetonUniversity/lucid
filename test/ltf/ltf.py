@@ -21,7 +21,7 @@ Output is compared per-port. Order is considered but timestamps are not.
 
 Targets:
   interp  the interpreter
-  dpdk    lucidcc --dpdk (add --container to run in the docker/dpdk)
+  dpdk    lucidcc --dpdk (add --container to run in the docker/dpdk container)
 """
 import argparse
 import difflib
@@ -57,7 +57,7 @@ def find_file(name):
 
 
 def container_runner():
-    """call docker/dpdk/run.sh to run a command in the DPDK container"""
+    """return path to docker/dpdk/run.sh"""
     root = repo_root()
     runner = os.path.join(root, "docker", "dpdk", "run.sh") if root else None
     if not runner or not os.path.exists(runner):
@@ -118,8 +118,8 @@ def read_pcap(path):
 LUCID_HDR_HEXLEN = 32
 
 def out_event_str(out, known=()):
-    """get an output event's name and args. If the event doesn't have a name, 
-    try to infer one from a list of known (expected) background events."""
+    """format an output event as name(args). If unnamed, try to infer the name
+    by matching its Lucid header against known expected events."""
     if "name" in out:
         return f"{out['name']}({', '.join(json.dumps(a) for a in out.get('args', []))})"
     hdr = out["wire_bytes"][:LUCID_HDR_HEXLEN]
@@ -131,7 +131,7 @@ def out_event_str(out, known=()):
 
 
 def json_records(text):
-    """the JSON objects in a stream of (pretty-printed) records; skips other lines"""
+    """extract JSON objects from mixed text output, skipping non-JSON lines"""
     dec, i, out = json.JSONDecoder(), 0, []
     while i < len(text):
         if text[i].isspace():
@@ -147,18 +147,17 @@ def json_records(text):
 
 
 # ---- targets ---------------------------------------------------------------------
-# A target runs prepared cases. prepare(case) is per case (case: a Case); run(cases)
-# runs them all and returns, per case, ({port: [output]}, [printf line], [failure
-# line]) or raises TestError. Each target writes out_<port>.pcap per output port, and
-# its tool output, into the case's <work>/<target> dir.
+# A target implements prepare(case) (may raise TestError) and run(cases), which
+# returns {case.name: (outputs, prints, problems) | TestError}. Each target writes
+# out_<port>.pcap per output port and raw tool output into <case.work>/<target>/.
 
 class Case:
     def __init__(self, name, program, spec, work):
         self.name, self.program, self.spec, self.work = name, program, spec, work
-        self.expected = None   # {port: [output]}, from lucidEncode; None: no expected block
-        self.out_ports = set() # the ports outputs are expected on (expected, and the reference's)
-        self.error = None      # a TestError, once the case can't go on
-        self.results = {}      # target name -> a target's result, or a TestError
+        self.expected = None   # {port: [output]} from lucidEncode, or None if no expected block
+        self.out_ports = set() # ports with expected or reference outputs
+        self.error = None      # TestError if setup/encoding failed
+        self.results = {}      # target name -> (outputs, prints, problems) or TestError
 
 
 class Interp:
@@ -211,8 +210,7 @@ class Dpdk:
             self.runner = None
 
     def prepare(self, case):
-        """generate the C build dir, and the port map: every port the case uses
-        (declared, input or expected) except recirculation ports"""
+        """compile to C/DPDK and write ports.json (all used ports except recirc)"""
         work = os.path.join(case.work, self.name)
         run_tool([self.lucidcc, case.program, "--dpdk", "--build", os.path.join(work, "build")],
                  "lucidcc --dpdk")
@@ -226,7 +224,7 @@ class Dpdk:
             json.dump({"ports": ports}, f)
 
     def run(self, cases):
-        """one executor run for every case: in a container, the program builds are slow"""
+        """run all cases in one executor invocation (avoids repeated container startup)"""
         root = os.path.commonpath([os.path.abspath(c.work) for c in cases])
         shutil.copy(self.EXECUTOR, os.path.join(root, "run_dpdk_test.py"))
         rel = [os.path.relpath(os.path.abspath(c.work), root) for c in cases]
@@ -252,8 +250,7 @@ class Dpdk:
         result = json.load(open(result_f))
         if "error" in result:
             return TestError(result["error"])
-        # a parse drop can be the program's own (a parser's `drop`), so it isn't a
-        # failure by itself: a wrong one shows up as missing outputs or prints
+        # parse drops can be intentional (a parser's `drop`), so don't treat them as errors
         problems = [f"dpdk dropped {n} ({cause})" for cause, n in result["drops"].items()
                     if n and cause != "parse"]
         outputs = {}
@@ -295,7 +292,7 @@ def compare(expected, actual, labels=("expected", "actual")):
 
 
 def encode(tools, case):
-    """annotate the cases input and expected events with raw_bytes fields"""
+    """run lucidEncode to produce input pcaps and encoded expected outputs"""
     s = json.load(open(case.spec))
     enc = os.path.join(case.work, "encoded")
     run_tool([tools["lucidEncode"], case.program, "--spec", case.spec, "-o", enc], "lucidEncode")
@@ -371,8 +368,7 @@ def check_against_reference(case, target, reference):
 # ---- commands --------------------------------------------------------------------
 
 def get_test_cases(cases_dir, programs_dir):
-    """[(name, program, spec)] for cases_dir/<prog>[.<variant>].json, with
-    programs_dir/<prog>.dpt"""
+    """find (name, program, spec) tuples matching <prog>[.<variant>].json to <prog>.dpt"""
     out = []
     for spec in sorted(glob.glob(os.path.join(cases_dir, "*.json"))):
         name = os.path.basename(spec)[:-len(".json")]
