@@ -20,8 +20,8 @@ appends the rows to `_work/results.jsonl` (or `--out`),
 and prints, for each table kind: entries, pkt/s, ns/pkt, and ns/pkt over N = 0.
 
 ```bash
-./test/bench_lucidcc/benchmarks/table_size/run.py                          # in docker
-./test/bench_lucidcc/benchmarks/table_size/run.py --no-container           # on bare metal
+./test/bench_lucidcc/benchmarks/table_size/run.py                          # directly (in the docker/dev container, or on Linux with DPDK)
+./test/bench_lucidcc/benchmarks/table_size/run.py --container              # in the docker/dpdk container
 ./test/bench_lucidcc/benchmarks/table_size/run.py --traffic hit            # packets that hit
 ./test/bench_lucidcc/benchmarks/table_size/run.py --tables ternary         # one table kind
 ./test/bench_lucidcc/benchmarks/table_size/run.py --sizes 0,16,256,4096 --warmup 2 --duration 3 # other options

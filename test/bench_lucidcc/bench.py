@@ -86,11 +86,12 @@ def check_preload(job, result, rx_pps):
 
 
 def execute(args, work_dir):
-    if args.no_container:
-        cmd = (["sudo"] if os.geteuid() != 0 else []) + ["python3", "run_dpdk.py"]
-    else:
+    if args.container:
         runner = ltf.container_runner()
         cmd = [runner, work_dir, "python3", "run_dpdk.py"]
+    else:
+        ltf.check_dpdk_host()
+        cmd = (["sudo"] if os.geteuid() != 0 else []) + ["python3", "run_dpdk.py"]
     r = subprocess.run(cmd, cwd=work_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     with open(os.path.join(work_dir, "run_dpdk.log"), "w") as f:
         f.write(r.stdout)
@@ -111,7 +112,7 @@ def summarize(args, job, result):
     return {
         "time": datetime.datetime.now().isoformat(timespec="seconds"),
         "host": platform.node(),
-        "container": not args.no_container,
+        "container": args.container,
         "program": os.path.basename(args.program),
         "workload": os.path.basename(args.workload),
         "label": args.label,
@@ -142,8 +143,9 @@ def main():
     ap.add_argument("--work-dir", help="work dir (default: test/bench_lucidcc/_work/<program>-<workload>)")
     ap.add_argument("--lucidcc", help="path to lucidcc")
     ap.add_argument("--lucidencode", help="path to lucidEncode")
-    ap.add_argument("--no-container", action="store_true",
-                    help="run the DPDK programs on this machine, not in a docker container")
+    ap.add_argument("--container", action="store_true",
+                    help="run the DPDK programs in the docker/dpdk container, not directly on "
+                         "this machine (which needs Linux with DPDK, and root or sudo)")
     args = ap.parse_args()
 
     tools = {"lucidcc": args.lucidcc or ltf.find_file("lucidcc"),

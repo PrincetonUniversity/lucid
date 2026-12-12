@@ -8,7 +8,7 @@ a dpdk program through pcap devices. Events are split into per-port pcaps.
 The pcaps are either played once (for preload ports that contain setup events)
 or looped forever (for all the other ports). 
 
-Runs in the docker/dpdk container by default, or optionally can run directly on the host. 
+Runs directly on the host by default, which needs Linux with DPDK and root or sudo (e.g., inside the docker/dev container). Optionally, it can run in the docker/dpdk container. 
 
 ### basic usage
 *(from repo root)*
@@ -20,7 +20,7 @@ benchmark the ethswaprefl program on the given workload.
 
 ### full usage
 ```bash
-./test/bench_lucidcc/bench.py PROGRAM.dpt WORKLOAD [--warmup S] [--duration S] [--label L] [--out results.jsonl] [--no-container]
+./test/bench_lucidcc/bench.py PROGRAM.dpt WORKLOAD [--warmup S] [--duration S] [--label L] [--out results.jsonl] [--container]
 ```
 
 - WORKLOAD is an interpreter spec file
@@ -30,7 +30,7 @@ benchmark the ethswaprefl program on the given workload.
     - the events on all other ports are looped
 - after the experiment, the harness checks that all preload packets were injected
 - each run prints a summary and appends one JSON row to --out
-- --no-container makes the benchmarks run on the host instead of in a container
+- --container makes the benchmarks run in the docker/dpdk container instead of on the host
 
 ### files
 - `bench.py`: the harness. Encodes events to bytes with `lucidEncode`; builds the program
@@ -50,7 +50,7 @@ benchmark the ethswaprefl program on the given workload.
 
 ```sh
 ./test/bench_lucidcc/bench.py examples/lucidcc/ethswaprefl.dpt test/bench_lucidcc/workloads/ethswaprefl.json
-./test/bench_lucidcc/bench.py ... --no-container       # on a Linux machine with DPDK, as root
+./test/bench_lucidcc/bench.py ... --container          # in the docker/dpdk container (e.g., from macos)
 ```
 
 Each run prints a summary and, with `--out`, appends one JSON row: program, workload,

@@ -65,4 +65,7 @@ RUN opam install -y --confirm-level=unsafe-yes \
 RUN opam install -y --confirm-level=unsafe-yes \
         ocaml-lsp-server "ocamlformat=0.19.0"
 
+# 6. let git work in a mounted repo owned by a different user id
+RUN git config --global --add safe.directory '*'
+
 CMD ["bash"]

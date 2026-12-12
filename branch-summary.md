@@ -1,8 +1,8 @@
 # 26.6.c-refactor branch notes
 
 This branch improves `lucidcc`, the Lucid to C compiler, from a prototype 
-with many bugs, no tests, and poor performance, to a usable (beta stage) 
-backend. Main additions are support for background and delayed events, 
+with many bugs, no tests, and poor performance, to a usable (beta stage) compiler. 
+The main additions are support for background and delayed events, 
 more efficient exact-match tables, and a new testing framework for 
 validating equivalence of interpreter and compiler output. 
 
@@ -11,12 +11,49 @@ There are also *many* smaller improvements and bug fixes.
 
 ## Testing instructions
 
+1. clone the repo; cd in
 
-- Try the new lucid-to-c compiler on programs with async and delayed events
+```
+git clone https://github.com/princetonuniversity/lucid
+cd lucid
+```
+2. switch to this branch
+
+```
+git checkout 26.6.c-refactor
+```
+3. build or pull the lucid dev docker container. Build may take ~20 minutes to build ocaml + z3 + etc
+
+```
+./docker/dev/dockercmd.sh build
+```
+or 
+
+```
+./docker/dev/dockercmd.sh pull
+```
+
+4. Spawn and enter the container, build lucid 
+(note the path argument at the end that mounts the repo in the container) 
+
+```
+./docker/dev/dockercmd.sh enter ./
+cd lucid
+make
+```
+
+*Note: On Linux, if your user id is not 1000 (`id -u`), the container can't write to the mounted repo. Before entering it, run `chmod -R a+rwX .` from the root of the lucid repo.*
+
+
+5. Test the new C compiler
+**TODO: fill in**
+
+- Compile and run some programs with async and delayed events
 
 - Run simple benchmarks to compare table implementations
 
 - Try out the new testing and benchmark harnesses
+
 
 
 

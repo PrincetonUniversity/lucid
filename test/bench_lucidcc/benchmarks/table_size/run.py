@@ -13,7 +13,7 @@
 
    Usage:
    run.py [--tables exact,ternary] [--traffic miss|hit] [--sizes 0,1,2,4,...] 
-          [--warmup S] [--duration S] [--out results.jsonl] [--no-container]
+          [--warmup S] [--duration S] [--out results.jsonl] [--container]
 """
 import argparse
 import json
@@ -74,8 +74,8 @@ def main():
     ap.add_argument("--warmup", type=int, default=3, help="seconds before measuring (default 3)")
     ap.add_argument("--duration", type=int, default=5, help="seconds measured (default 5)")
     ap.add_argument("--out", help="output jsonl (default: _work/results.jsonl)")
-    ap.add_argument("--no-container", action="store_true",
-                    help="passed to bench.py: run DPDK directly here, not in the docker/dpdk container")
+    ap.add_argument("--container", action="store_true",
+                    help="passed to bench.py: run DPDK in the docker/dpdk container, not directly here")
     args = ap.parse_args()
 
     tables = args.tables.split(",")
@@ -102,8 +102,8 @@ def main():
                    "--out", run_out, "--work-dir", os.path.join(work, "runs", f"{table}_{n}_{args.traffic}")]
             if n > 0:
                 cmd += ["--preload-port", str(PRELOAD_PORT)]
-            if args.no_container:
-                cmd += ["--no-container"]
+            if args.container:
+                cmd += ["--container"]
             r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             for line in r.stdout.splitlines():
                 if "rx " in line or "warning" in line or r.returncode != 0:
@@ -132,8 +132,9 @@ def main():
             line += f"  {pps:>15,}  {ns:8.1f}  {extra}"
         print(line)
     print(f"\n(rows appended to {out})")
-    if not args.no_container:
-        print("(under emulation in docker: the numbers only show that the campaign works)")
+    if args.container:
+        print("(the docker/dpdk container is emulated on an arm64 host: there, the numbers only "
+              "show that the campaign works)")
 
 
 if __name__ == "__main__":

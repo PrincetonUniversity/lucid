@@ -121,6 +121,13 @@ def run():
             "counters": counters, "drops": drops, "preload_rx": preload_rx}
 
 
+def give_back():
+    """This script runs as root. Give the files it wrote to the owner of the
+    directory it runs in, so that the user who started it can delete them."""
+    owner = os.stat(".")
+    subprocess.run(["chown", "-R", f"{owner.st_uid}:{owner.st_gid}", "."], check=False)
+
+
 def main():
     try:
         result = run()
@@ -128,6 +135,7 @@ def main():
         result = {"error": str(e)}
     with open("result.json", "w") as f:
         json.dump(result, f)
+    give_back()
     print(f"[run_dpdk] {result.get('error') or 'done'}", flush=True)
 
 

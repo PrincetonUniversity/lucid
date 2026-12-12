@@ -21,7 +21,7 @@ Output is compared per-port. Order is considered but timestamps are not.
 
 Targets:
   interp  the interpreter
-  dpdk    lucidcc --dpdk (run in the docker/dpdk container on af_packet veths with run_dpdk_test.py)
+  dpdk    lucidcc --dpdk (add --container to run in the docker/dpdk)
 """
 import argparse
 import difflib
@@ -63,6 +63,13 @@ def container_runner():
     if not runner or not os.path.exists(runner):
         sys.exit("ltf: can't find docker/dpdk/run.sh in this repo")
     return runner
+
+
+def check_dpdk_host():
+    """the dpdk target can only run directly on Linux"""
+    if sys.platform != "linux":
+        sys.exit("ltf: the dpdk target runs directly only on Linux with DPDK "
+                 "(use --container to run it in the docker/dpdk container)")
 
 
 class TestError(Exception):
@@ -197,10 +204,11 @@ class Dpdk:
 
     def __init__(self, tools, args):
         self.lucidcc = args.lucidcc or find_file("lucidcc")
-        if args.no_container:
-            self.runner = None
-        else:
+        if args.container:
             self.runner = container_runner()
+        else:
+            check_dpdk_host()
+            self.runner = None
 
     def prepare(self, case):
         """generate the C build dir, and the port map: every port the case uses
@@ -403,9 +411,9 @@ def main():
     ap.add_argument("--dpt", help="path to the interpreter (dpt)")
     ap.add_argument("--lucidencode", help="path to lucidEncode")
     ap.add_argument("--lucidcc", help="path to lucidcc (dpdk target)")
-    ap.add_argument("--no-container", action="store_true",
-                    help="dpdk target: run DPDK directly here (Linux with DPDK, as root), "
-                         "not in the docker/dpdk container")
+    ap.add_argument("--container", action="store_true",
+                    help="dpdk target: run DPDK in the docker/dpdk container, not directly "
+                         "here (which needs Linux with DPDK, and root or sudo)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="run one test case")
     r.add_argument("program")

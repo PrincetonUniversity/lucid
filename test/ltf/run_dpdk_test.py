@@ -212,6 +212,13 @@ def run_case(case_dir):
     return {"counters": counters, "drops": drops, "replay_late_ms": round(late * 1e3, 3)}
 
 
+def give_back():
+    """This script runs as root. Give the files it wrote to the owner of the
+    directory it runs in, so that the user who started it can delete them."""
+    owner = os.stat(".")
+    subprocess.run(["chown", "-R", f"{owner.st_uid}:{owner.st_gid}", "."], check=False)
+
+
 def main():
     for case_dir in sys.argv[1:]:
         try:
@@ -221,6 +228,7 @@ def main():
         with open(os.path.join(case_dir, "dpdk", "result.json"), "w") as f:
             json.dump(result, f)
         log(f"{case_dir}: {result}")
+    give_back()
 
 
 if __name__ == "__main__":

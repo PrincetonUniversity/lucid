@@ -25,7 +25,7 @@ DEV_DEPENDENCIES = \
 merlin \
 ocamlformat
 
-.PHONY: test promote test-promote test-cc test-cc-rawsock test-ltf test-ltf-dpdk clean release-macos release-linux
+.PHONY: test promote test-promote test-cc test-cc-rawsock test-ltf test-ltf-dpdk test-ltf-dpdk-container clean release-macos release-linux
 
 default:
 	dune build src/bin/interpMain.exe
@@ -91,10 +91,15 @@ test-cc-rawsock: default
 test-ltf: default
 	python3 ./test/ltf/ltf.py suite examples/lucidcc test/ltf/cases --test interp
 
-# the expected outputs on the interpreter and the c compiler's dpdk driver (in the
-# docker/dpdk image), plus compiler validation of every case (dpdk against the interpreter)
+# test for expected outputs on interpreter and c compiler with dpdk; 
+# validate the compiler against the interpreter for other programs
+# requires DPDK: run in the docker/dev container if you don't have it
 test-ltf-dpdk: default
 	python3 ./test/ltf/ltf.py suite examples/lucidcc test/ltf/cases --test interp,dpdk --validate dpdk
+
+# run the test inside the included container
+test-ltf-dpdk-container: default
+	python3 ./test/ltf/ltf.py --container suite examples/lucidcc test/ltf/cases --test interp,dpdk --validate dpdk
 
 # tofino compiler tests
 # test compilation to P4 only
