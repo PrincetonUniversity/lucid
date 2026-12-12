@@ -36,6 +36,7 @@ tmp.txt
 tmp/
 *.tar
 *.tgz
+*.pcap
 
 # Backend and testing output
 backendTests
@@ -58,6 +59,9 @@ dptc
 dptpy
 dptl
 dptf
+lucidcc
+lucidEncode
+lucidSwitch
 
 # Latex output
 *.aux
