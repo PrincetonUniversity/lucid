@@ -382,7 +382,7 @@ Functions which return global types are not currently supported.
 
 ## Actions
 
-Actions in Lucid are special functions that code does call directly, similar to memops. An action is essentially an expression with arguments: the body of an action may only have a single return statement.
+Actions in Lucid are special functions that code does not call directly, similar to memops. An action is essentially an expression with arguments: the body of an action may only have a single return statement.
 
 An action is declared with two lists of parameters. For example: 
 
