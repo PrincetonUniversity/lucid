@@ -43,29 +43,21 @@ let array_create ctx (arr_ty : ty) (arr_id : cid) (ctor_call : exp) =
   let ctx = {ctx with 
     arrays = (arr_id, (cell_ty, len))::ctx.arrays;}
   in
-  (* ctx, dglobal arr_id (tref arr_ty) (eval arr_val) *)
   ctx, (dglobal arr_id arr_ty arr)
 
 ;;
 
-let arr_fcn_id accessor_id arr_id memop_ids = 
-  (* generate a unique name for this array op 
-     based on the accessor function id, the 
-     array id, and the ids of the memops passed 
-     to the accessor. *)
-  (* let names = List.map fst (accessor_id::arr_id::memop_ids) in *)
+let arr_fcn_id accessor_id arr_id memop_ids =
+  (* unique name from accessor, array, and memop ids *)
   List.fold_left Cid.concat accessor_id (arr_id::memop_ids)
 ;;
 
-(* transform an Array.memop_complex call into a declaration and a new call *)
+(* transform an Array.update_complex call into a declaration and a new call *)
 let update_complex ctx call_id call_args = 
   let arr = List.nth call_args 0 in (* should have type TBuiltin *)
   let arr_id, (arr_cellty, arr_len) = get_array ctx arr in
   let arr_ty = array_value_ty arr_cellty arr_len in
   let arr = {arr with ety = arr_ty} in
-  (* let arr = to_ref arr in *) 
-
-  (* no longer need to do this. *)
   let memop_id, (_, memop_params, memop_body) = get_memop ctx (List.nth call_args 2) in
 
   let idx_param = Cid.create ["_idx"], (List.nth call_args 1).ety in

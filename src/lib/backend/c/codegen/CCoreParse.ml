@@ -1,8 +1,8 @@
-(* packet <--> event parser and deparser. 
-   Before lowering to pointer form, synthesize_deparser generates a 
-   deparser function to serialize events to packets. 
-   This module also contains functions to lower the parser and deparser 
-   to pointer form, and emits the parse helpers as inlined C functions.
+(* packet <--> event parser and deparser.
+   Before lowering to pointer form, make_deparser generates a
+   deparser function to serialize events to packets.
+   This module also lowers the parser and deparser to pointer form
+   and emits the bit-level parse helpers as inline C functions.
 *)
 open CCoreSyntax
 open CCoreExceptions
@@ -86,8 +86,8 @@ let make_deparser decls =
    A packet is a byte buffer, with a cursor to address bytes and bits in each byte.
    Fields of a packet (event parameters) are packed contiguously, 
    MSB-first (network/big-endian bit order). They are raw C with simple bit
-   loops. Note that CCoreWellformedC.check_event_fields ensures 
-   that unaligned event parameters do not cross byte boundaries. This 
+   loops. Note that CCoreWellformed.check_event_params ensures
+   that unaligned event parameters do not cross byte boundaries. This
    may allow optimizations down the line. *)
 let packet_t =
   tabstract

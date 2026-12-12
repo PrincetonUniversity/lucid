@@ -97,10 +97,9 @@ let table_cell tbl_id key_param mask_param prio_param action_param const_arg_par
 ;;
 
 let table_instance_type tbl_id const_action_arg_ty tbl_cell_ty tbl_len =
-  (* a table is a struct variable with a default, a list of entries, and max_idx, 
-     the number of entries. The entries are entries[0] ... entries[max_idx - 1], 
+  (* a table is a struct variable with a default, a list of entries, and max_idx,
+     the number of entries. The entries are entries[0] ... entries[max_idx - 1],
      in the order that a lookup checks them. *)
-  (* tref@@ *) (* no longer a tref *)
   tabstract_cid
     (Cid.str_cons_plain "ty" tbl_id)
     (
@@ -171,7 +170,7 @@ let lookup_id tbl_id = Cid.str_cons_plain "lookup" tbl_id ;;
 let table_lookup spec =
   (* note: the table is hard coded into the function, not a parameter. *)
   (* (so it doesn't need to be a ref) *)
-  let tbl = (* ederef *) (evar (spec.tbl_id) (spec.tbl_ty)) in
+  let tbl = evar (spec.tbl_id) (spec.tbl_ty) in
   let key_param = evar (cid "key") spec.key_ty in
   let arg_param = evar (cid "arg") spec.arg_ty in
   let idx = evar (cid "_idx") (tint 32) in
@@ -257,7 +256,7 @@ let swarn spec op = sunit ((efunref (warn_id op spec.tbl_id) (tfun [] tunit)) /*
 let install_id tbl_id = Cid.str_cons_plain "install" tbl_id ;;
 let table_install spec = 
   (* note: the table is hard coded into the function, not a parameter. *)
-  let tbl = (* ederef *) (evar (spec.tbl_id) (spec.tbl_ty)) in
+  let tbl = evar (spec.tbl_id) (spec.tbl_ty) in
   let key_param = evar (cid "key") spec.key_ty in
   let mask_param = evar (cid "mask") spec.key_ty in
   let prio_param = evar (cid "prio") (tint 32) in
@@ -341,7 +340,7 @@ let table_update spec =
 (* TernaryTable.remove(Table_t, key, mask, prio) *)
 let remove_id tbl_id = Cid.str_cons_plain "remove" tbl_id ;;
 let table_remove spec = 
-  let tbl = (* ederef *) (evar (spec.tbl_id) (spec.tbl_ty)) in
+  let tbl = evar (spec.tbl_id) (spec.tbl_ty) in
   let key_param = evar (cid "key") spec.key_ty in
   let mask_param = evar (cid "mask") spec.key_ty in
   let prio_param = evar (cid "prio") (tint 32) in
@@ -438,7 +437,7 @@ let exact_table_create (tbl_ty : ty) (def_enum_id : cid) (def_arg : exp) =
   ]
 ;;
 
-(* A simple hash function the internet recommended, based on MurmerHash3 *)
+(* A simple hash function based on MurmurHash3 *)
 let table_hash_mix = dforiegn {|
 /* mix a field of a key into the hash of a table key (the 64-bit finalizer of MurmurHash3) */
 static inline uint64_t table_hash_mix(uint64_t h, uint64_t v) {

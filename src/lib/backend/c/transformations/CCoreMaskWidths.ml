@@ -5,7 +5,7 @@
    To provide arbitrary-width semantics, this pass masks the result of 
    every operation on a nonstandard int<n> with BitAnd(_, (1<<n)-1).
 
-   It runs late (after handler/variant lowering, while Read/Peek are still ops),
+   It runs after table/array/system codegen while Read/Peek are still ops,
    so it also covers the packet-read entry point: a read of int<n> memcpys
    ceil(n/8) bytes, so the last byte carries the neighbour's high bits.
 

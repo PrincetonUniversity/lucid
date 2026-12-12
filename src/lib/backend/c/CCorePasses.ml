@@ -1,8 +1,7 @@
 (* compile a frontend program into a C program *)
 
-(* unimplemented:    
+(* unimplemented:
     - pairarrays
-    - payloads
     - counters
     - packet duplication / multicast (not sure if we want)
 *)
@@ -16,7 +15,7 @@ let ccore_print_always phase_str decls =
 ;;
 
 let compile ds =
-  (*** 1. translate to core syntax *)
+  (*** 1. translate to CoreSyntax and run core passes *)
   print_endline ("---- translating to core ----");
   let ds = SyntaxToCore.translate_prog ~preserve_user_decls:true ds in
  
@@ -55,17 +54,12 @@ let compile ds =
   CCoreWellformed.check_no_ptrs cds;
   (* mask non-standard int width operations for storage in C containers *)
   let cds = CCoreMaskWidths.process cds in
-  (* parser + deparser; handlers merged into 1 function with switch; builtin data structures   *)
-  (* (in intermediate representation, not quite C yet) *)
-  (*** 6. lowering to C-compatible form *)
+  (*** 2. lower to C-compatible form *)
   print_endline ("---- Normalizing code forms for c ----");
-  (* handlers to functions *)
   let cds = CCoreHandlers.lower cds in
-  (* variants to tagged unions *)
   let cds = CCoreVariants.lower cds in
-  (* parser, expects variants to be lowered *)
+  (* parser lowering expects variants to be lowered first *)
   let cds = CCoreParse.lower cds in
-  (* a bunch of small transformations *)
   let cds = CCoreCForm.normalize_matches cds in
   let cds = CCoreCForm.eliminate_tuple_assigns cds in
   let cds = CCoreCForm.name_types cds in
@@ -73,21 +67,17 @@ let compile ds =
   let cds = CCoreCForm.delete_empty_tuples cds in
   let cds = CCoreCForm.declare_tuples cds in
 
-  (* parser + deparser; handlers merged into 1 function with switch; builtin data structures   *)
-  (* ready to be printed out as C code *)
-  (* final type check *)
-  (* let cds = CCoreTyper.check cds in *)
   CCoreWellformed.check_ccore_compat cds;
   CCoreWellformed.check_c_compat cds;
 
-  (*** 8. add target-specific driver interface *)
+  (*** 3. wrap with target-specific driver *)
   let progbundle = match CConfig.c_cfg.driver with
     | "lpcap" -> CCoreDriverPcap.package_prog cds
     | "dpdk" -> CCoreDriverDpdk.package_prog cds
     | "rawsock" -> CCoreDriverRawSocket.package_prog cds
     | d -> err (Printf.sprintf "unknown driver %s. valid options are: [lpcap (pcap driver); dpdk (dpdk driver); rawsock (raw-socket switch on real interfaces)]" d)
   in
-  (*** 9. print as C *)
+  (*** 4. print C output *)
   let progbundle = List.map (fun (fn, contents) -> match contents with 
     | `Decls(decls) -> fn,CCoreCPrint.decls_to_string decls
     | `String(s) -> fn,s

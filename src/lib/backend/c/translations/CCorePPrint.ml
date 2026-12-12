@@ -6,12 +6,9 @@ let indent n str = str |> String.split_on_char '\n' |> List.map (fun s -> String
 
 let comment str = "/* "^str^"*/"
 
-let id_to_string id = 
-  fst id
-  (* Id.to_string id *)
-let cid_to_string (cid : Cid.t) = 
+let id_to_string id = fst id
+let cid_to_string (cid : Cid.t) =
   String.concat "_" (List.map id_to_string (Cid.to_ids cid))
-  (* Cid.to_string cid *)
 
 let size_to_string size = string_of_int size
 let arrlen_to_string = string_of_int
@@ -37,8 +34,7 @@ let rec raw_ty_to_string ?(use_abstract_name=false) (r: raw_ty) : string =
     let ts_strs = List.map (ty_to_string ~use_abstract_name:true) ts in
     let field_strs = List.map2 (fun l e -> l ^ ": " ^ e ^";") label_strs ts_strs in
     let fields_str = String.concat " " field_strs in  
-    sprintf "union {%s}" fields_str 
-    (* "{" ^ fields_str ^ "}" *)
+    sprintf "union {%s}" fields_str
   | TRecord(labels, ts) -> 
     let label_strs = List.map (cid_to_string) labels in
     let ts_strs = List.map (ty_to_string ~use_abstract_name:true) ts in
@@ -162,7 +158,6 @@ and op_to_string (op: op) (args: exp list) : string =
     let ref_arg = sprintf "(%s)&%s" (ty_to_string (tref (tint 8))) (exp_to_string a) in
     let seed_arg = sprintf "(%s)%s" (ty_to_string (tint 32)) (exp_to_string seed) in
     sprintf "(%s)hash_32(%s, %s, sizeof(%s))" (ty_to_string@@tint n) seed_arg ref_arg (exp_to_string a)
-    (* "Hash_" ^ size_to_string size ^ "(" ^exps_to_string args ^ ")" *)
   | Cast new_ty, [a] ->
     let int_ty_str = ty_to_string ~use_abstract_name:true (new_ty) in
     "((" ^ int_ty_str ^ ")(" ^ exp_to_string a ^"))"

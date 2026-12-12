@@ -1,31 +1,12 @@
 module C = CoreSyntax
 module F = CCoreSyntax
 
-(* event base-name -> resolved event-constructor cid. Populated at the top of
-   `translate` from the source event decls. Event-match patterns arrive from the
-   frontend with a name-only placeholder cid (e.g. pkt_out~0) rather than the
-   resolved event id; translate_pat resolves them through this table so a pattern
-   constructor matches the variant DTy's sigs that CCoreVariants lowers against.
-   (This replaced a dedicated id-unification pass that ran over the whole IR.) *)
+(* event base-name -> resolved event-constructor cid, populated at the start of
+   `translate`. Event-match patterns arrive with placeholder cids, so
+   translate_pat resolves them here to match the variant DTy's constructors. *)
 let event_cid_of_name : (string, Cid.t) Hashtbl.t = Hashtbl.create 8
 
-(* 
-FIX:
-  - group values translate into tuples, but group type is port type (some sized int)   
-
-*)
-
 let printf = Printf.printf
-(* ops that are calls to builtins in FCore:
-    flood
-    printf
-    parse.skip
-    parse.peek
-    parse.read
-    Array.*
-    PairArray.*
-    Sys.*
-*)
 let cid s = s |> Id.create |> Cid.id
 let err = Console.error ;;
 
@@ -132,10 +113,8 @@ let rec translate_raw_ty (raw_ty : C.raw_ty) : F.raw_ty =
       Builtins.builtin_tycid_to_ty ->
         (F.tbuiltin cid (List.map size_to_ty sizes)).raw_ty
   | C.TName(cid, []) -> (F.tname cid).raw_ty (* user-defined type *)
-  | C.TName(_, _) -> 
+  | C.TName(_, _) ->
       err "unexpected: a TName with size args that is not a builtin"
-      (* (F.tbuiltin cid (List.map size_to_ty sizes)).raw_ty *)
-      (* builtin types with size args *)
   | C.TBuiltin(cid, _) when Cid.equal cid Payloads.t_id -> F.TPacket
   | C.TBuiltin(cid, raw_tys) -> 
     (F.tbuiltin cid (List.map (fun raw_ty -> F.ty (translate_raw_ty raw_ty)) raw_tys )).raw_ty
@@ -158,20 +137,7 @@ let rec translate_raw_ty (raw_ty : C.raw_ty) : F.raw_ty =
     F.TFun fty
   | C.TMemop(_, _) -> err "TMemop size should be a singleton"
   | C.TAction(aty) -> F.TFun(translate_acn_ty aty)
-  | C.TActionConstr{aconst_param_tys; aacn_ty} -> 
-    (* let pack_action_param_tys param_tys = 
-      match param_tys with 
-      | [] -> F.ttuple [] 
-      | 
-
-    in *)
-    (* an action constructor is a normal function that returns an action *)
-    (* hm... this does not agree with the definition of an action, 
-       where we translate an action as a function with 2 arguments and a return. *)
-    (* let param_tys = List.map translate_ty aconst_param_tys in
-    let arg_tys = List.map translate_ty aacn_ty.aarg_tys in
-    let ret_tys = List.map translate_ty aacn_ty.aret_tys in *)
-
+  | C.TActionConstr{aconst_param_tys; aacn_ty} ->
     let param_ty = retuple_tys aconst_param_tys |> translate_ty in
     let arg_ty = retuple_tys aacn_ty.aarg_tys |> translate_ty in
     let ret_ty = retuple_tys aacn_ty.aret_tys |> translate_ty in
@@ -180,16 +146,6 @@ let rec translate_raw_ty (raw_ty : C.raw_ty) : F.raw_ty =
       F.ret_ty = ret_ty;
       F.func_kind = F.FAction;
     }
-    (* translate type lists to *)
-    (* let fty : F.func_ty = {
-
-    } *)
-    (* let fty : F.func_ty = {
-      F.arg_tys = List.map translate_ty aconst_param_tys; 
-      F.ret_ty = F.ty@@F.TFun(translate_acn_ty aacn_ty);
-      F.func_kind = F.FNormal;}
-    in
-    F.TFun fty *)
   | C.TRecord(id_rawty_pairs) -> 
     let ids, raw_tys = List.split id_rawty_pairs in
     let cids = List.map Cid.id ids in
@@ -250,9 +206,8 @@ let translate_op (op : C.op) : F.op =
 ;;
 
 (*** values ***)
-(* CCore only has scalar values (ints, bools, bits, symbols, events); compound
-   constants (tuples, records, groups) are translated to tuple/record
-   *expressions* by translate_value_exp, below. *)
+(* CCore only has scalar values (ints, bools, symbols); compound constants
+   (tuples, records, groups) translate to expressions via translate_value_exp. *)
 let rec translate_v (v : C.v) (vty:C.ty) : F.v =
   let _ = vty in
   match v with
@@ -298,9 +253,7 @@ let rec translate_exp (exp : C.exp) : F.exp =
     err ("Event.delay is supported by the C backend only as the event of a generate: "
       ^ CorePrinting.exp_to_string exp)
   | {raw_ty=C.TEvent}, C.ECall(cid, es, _) ->
-    (* call the event's monomorphic constructor mk_<cid>(args): it wraps the
-       variant injection in the envelope with constant metadata (no tag dispatch
-       -- the constructor is known here). *)
+    (* call the event's monomorphic constructor mk_<cid>(args) *)
     F.emk_event_for cid (List.map translate_exp es)
   (* if its not an event, its an ordered or unordered call *)
   | ret_ty, C.ECall(cid, es, ignores_ordering) -> (
@@ -321,14 +274,11 @@ let rec translate_exp (exp : C.exp) : F.exp =
     (* hash is an op in F *)
     F.eop (F.Hash(F.sz size)) (List.map translate_exp es)
   | _, EHash(_, _) -> err "Hash size should be a singleton"
-  | _, EFlood(port_exp) -> 
-    (* flood is a call to a builtin *)
+  | _, EFlood(port_exp) ->
     let arg_tys = [translate_ty port_exp.ety] in
-    (* let ret_ty = translate_ty ret_ty in *)
     let ret_ty = (F.tint CConfig.c_cfg.port_id_size) in
     let fty = F.tfun arg_tys ret_ty in
     let fexp = F.efunref (Cid.create ["flood"]) fty in
-    (* cast "flood" calls, which should just be banned, to the right type *)
     F.ecall fexp [translate_exp port_exp]
   | _, ERecord(label_exp_pairs) -> 
     let labels, es = List.split label_exp_pairs in
@@ -388,10 +338,7 @@ let rec translate_statement (stmt:C.statement) : F.statement =
   | C.SLocal(id, ty, exp) -> 
     F.slocal (Cid.id id) (translate_ty ty) (translate_exp exp) |> F.swrap stmt.sspan
   | C.SPrintf(fmt_str, args) ->
-    (* printf. Lucid's printf prints a line (the interpreter uses print_endline),
-       so append a newline escape to the emitted C format string -- also makes
-       line-buffered logs flush per printf instead of accumulating one endless
-       unflushable line. *)
+    (* Lucid's printf always prints a full line, so append \n to the C format string *)
     let args = List.map translate_exp args in
     let convs = List.map conv_of args in
     if List.mem Bool convs then prints_bool := true;
@@ -573,12 +520,8 @@ let translate_decl (decl:C.decl) : F.decl =
       | [] -> (Id.fresh "empty", C.ttuple []), [] (* no params -- empty tuple *)
       | [param] -> param, [] (* one param -- no change *)
       | params ->
-        (* The only way we could possibly have multiple parameters 
-           is if tuple elimination unpacked a tuple parameter. *)
-        (* print_endline ("[pack_params] packing flattened tuple into tuple:");
-        print_endline (CorePrinting.params_to_string params); *)
+        (* multiple parameters only occur when TupleElimination unpacked a tuple param *)
         retuple_params params
-      (* | _ -> err "[pack_params] action arguments must either be a singleton or a list of non-containers (not tuple or record)" *)
     in
     let const_param, const_rename_map = pack_params acn_constr.aconst_params in
     let param, param_rename_map      = pack_params acn_constr.aparams in
@@ -681,10 +624,8 @@ type ev_def = {
   has_payload : bool;
 }
 
-(* the monomorphic event constructors: one `mk_<event> : params -> events` per
-   event, each wrapping its variant injection in the envelope with constant
-   metadata (no tag dispatch -- the constructor is statically known at every
-   construction site). Real DFuns in the program; trivially inlinable. *)
+(* per-event constructor `mk_<event> : params -> event_t`, wrapping the variant
+   injection with constant metadata *)
 let mk_event_dfuns (event_defs : ev_def list) : F.decls =
   let open F in
   let payload_bytes params =
@@ -710,9 +651,6 @@ let mk_event_dfuns (event_defs : ev_def list) : F.decls =
 
 let translate ?(payload_event_names=[]) (ds : C.decls) : F.decls =
   prints_bool := false;
-  (* translate declarations first in case something in there uses a port.. *)
-  (* if (CConfig.c_cfg.driver == "interp") then  *)  
-  (* infer_loc_id_sizes ds; *)
   let event_defs = List.filter_map
     (fun (d : C.decl) -> match d.d with
       | C.DEvent (evid, evnum_opt, ev_sort, params) ->
@@ -740,19 +678,15 @@ let translate ?(payload_event_names=[]) (ds : C.decls) : F.decls =
     (fun (d : C.decl) -> match d.d with C.DEvent _ -> None | _ -> Some (translate_decl d))
     ds
   in
-  (* declare the event ADT once: `type events = TEvent[ (ctor, {params}) ]`. *)
+  (* declare the event variant and envelope types *)
   let event_sigs =
     List.map
       (fun (ed : ev_def) -> (ed.evconstrid, ed.evconstrnum, F.trecord ed.evparams))
       event_defs
   in
-  (* the tagged variant (the constructor union) and the envelope that wraps it.
-     Every event reference is TName events_cid (the envelope); the envelope's
-     `data` field is TName event_variant_cid, defined here as TEvent[sigs]. *)
   let meta_dty = F.decl (F.DTy(F.event_meta_cid, Some(F.event_meta_def))) Span.default in
   let variant_dty = F.decl (F.DTy(F.event_variant_cid, Some(F.tevariant_def event_sigs))) Span.default in
   let events_dty = F.decl (F.DTy(F.events_cid, Some(F.tevent_def))) Span.default in
-  (* the per-event monomorphic constructors, generated from the event defs *)
   let mk_event_decls = mk_event_dfuns event_defs in
   meta_dty :: variant_dty :: events_dty :: mk_event_decls @ (builtin_externs ())
   @ (if !prints_bool then bool_str_decls () else []) @ ds

@@ -19,9 +19,8 @@ let id = Id.create
 let port_size = CConfig.c_cfg.port_id_size
 let port_recirc = (1 lsl port_size) - 1  (* all-ones sentinel: 0xFFFFFFFF at port_size=32 *)
 let out_event_cid = Cid.create ["out_event_t"]
-(* a program with a delayed generate carries the delay on the out-event record,
-   for the driver's calendar queue; a program without one gets the record it
-   always had. `process` sets the flag; the drivers read it when packaging. *)
+(* if any handler uses Event.delay, out_event_t includes a delay field for the
+   driver's calendar queue; `process` sets this flag and drivers read it *)
 let has_delays = ref false
 let delay_size = 32
 let out_event_def () =

@@ -7,9 +7,9 @@ open CCoreUtils
 			// loop: start with b = 1, do all the stuff for the copies
 			// after loop: if nb > 0, do event 0 else free the packet (drop)
 
-	TODO: 
+	TODO:
 		- Multiple cores for each stage as default
-		- Then, the more interesting questions avout how to parallelize and balance
+		- Then, the more interesting questions about how to parallelize and balance
 
 
 *)
@@ -29,17 +29,12 @@ open CCoreUtils
              goes onto recirc_in.
 	Stages operate on bursts of mbufs (<= BURST_SIZE)
 
-  The queues. Arrivals and recirculations have separate rings into dispatch,
-  served a burst each, so neither starves the other. Receive pulls only what
-  fits on rx_in, so under overload packets wait in the NIC's descriptor ring
-  (the NIC drops and counts them, or pauses the sender) and nothing arriving is
-  dropped inside. recirc_in is drop-tail: it is the one edge that closes the
-  loop, so it never waits, which keeps the pipeline free of deadlock, and a
-  program whose recirculation multiplies drops there, as at a switch's
-  recirculation port. tx_in is drained whole every iteration and cannot fill.
-  Every drop is counted by cause. Multi-segment frames are dropped at receive:
-  the packet view is one segment.
-  An output to a program port bound to no DPDK port is dropped and counted.
+  Queues & drops: arrivals (`rx_in`) and recirculations (`recirc_in`) have
+  separate rings into dispatch, served a burst each so neither starves the other.
+  RX pulls only what fits in `rx_in` (excess waits/drops in the NIC ring);
+  `recirc_in` is drop-tail to prevent deadlock; `tx_in` is drained completely
+  each iteration. Multi-segment frames and outputs to unbound ports are dropped
+  and counted by cause.
 
   Command line: the EAL's arguments, then `--`, then the program's:
     --port PROG:DPDK bind the program's port number PROG to DPDK port id DPDK

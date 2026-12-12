@@ -1,8 +1,10 @@
-(* a few small passes to get the program into a form 
-   that is compatible with C.
-   - convert match statements to if statements
-   - pull record and union expressions out of 
-     non-local-declaration statements     
+(* Small lowering passes to put CCore into C-compatible form:
+   - normalize_matches: convert multi-arg / ternary matches to if-chains
+   - eliminate_tuple_assigns: unpack tuple local/assign statements
+   - name_types: replace anonymous struct/record types with existing typedefs
+   - normalize_struct_inits: hoist record/tuple/list literals into locals
+   - delete_empty_tuples: strip zero-element tuples
+   - declare_tuples: emit typedefs for remaining tuple types
 *)
 open CCoreSyntax
 open CCoreExceptions
@@ -280,8 +282,7 @@ let delete_empty_tuples decls =
 
 let declare_tuples decls =
   (* replace tuple types with named tuple types *)
-  let v = object 
-    (* new statements that must be added before the current one *)
+  let v = object
     val mutable tuple_tys = []
     val mutable tnum = 0
     inherit [_] s_map as super

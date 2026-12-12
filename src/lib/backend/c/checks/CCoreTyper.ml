@@ -16,10 +16,7 @@ type env =
   vars : ty CidMap.t;
   tys  : ty CidMap.t;
   ret_ty : ty option;
-  builtin_checkers : (cid * builtin_checker_t) list 
-    (* checkers for builtin functions *)
-  (* tys  : ty CidMap.t; *)
-  (* list_sizes : int option CidMap.t  *)
+  builtin_checkers : (cid * builtin_checker_t) list
 }
 
 let empty_env = 
@@ -190,7 +187,6 @@ let rec infer_exp env exp : env * exp =
       env, {exp with e=EDeref(inner_exp); ety = extract_tref (inf_inner_exp.ety); }
       else 
         ty_err (Printf.sprintf "tried to dereference a non reference type (%s : %s)" (CCorePPrint.exp_to_string inf_inner_exp) (CCorePPrint.ty_to_string inf_inner_exp.ety));
-    (* | ERecord{labels=None; es} ->        *)
     | ETuple(es) ->
       let env, es' = infer_exps env es in
       let e = ETuple(es') in
@@ -576,11 +572,7 @@ let rec infer_statement env (stmt:statement) =
     env, {stmt with s=SForEver(inf_stmt)}
 ;;
 
-let rec infer_decl env decl : env * decl option = 
-  (* dprint_endline ("inferring decl: ");
-  dprint_endline (CCorePPrint.decl_to_string decl);
-  dprint_endline ("current env: ");
-  dprint_endline (env_to_string env); *)
+let rec infer_decl env decl : env * decl option =
   match decl.d with 
   | DVar(id, ty, Some(exp)) when is_tbuiltin_any ty -> (
     let constr_exp = extract_ecall exp |> fst in
@@ -607,18 +599,13 @@ let rec infer_decl env decl : env * decl option =
       let env = add_var env (id) ty in
       env, {decl with d=DVar(id, ty, Some(inf_arg))} |> Option.some
     )
-    (* | _ -> ty_err "a toplevel variable must be a reference / global" *)
   )
   | DVar(id, ty, None) -> (* extern variable, nothing to check *)
     let env = add_var env (id) ty in
     env, decl |> Option.some
-  | DTy(cid, Some(ty)) -> 
+  | DTy(cid, Some(ty)) ->
     let env = add_ty env cid ty in
-    (* register any variant constructors so CVariant calls / PVariant patterns
-       resolve. generic over any TVariant DTy (today: the event variant): a
-       constructor's type is the variant type itself, which is_tevent /
-       is_tevent_variant accept via their `TVariant _` arm. base_type returns the
-       bare TVariant here (a TName alias would resolve via tydefs). *)
+    (* register variant constructors so CVariant calls and PVariant patterns resolve *)
     let env = match (base_type ty).raw_ty with
       | TVariant sigs ->
         List.fold_left
@@ -670,9 +657,7 @@ and infer_decls env decls : env * decl list =
     | None -> env, inf_decls
 
 
-(* let pervasives =  *)
-
-let check decls = 
+let check decls =
   snd@@infer_decls (add_builtins empty_env) decls
 ;;
 

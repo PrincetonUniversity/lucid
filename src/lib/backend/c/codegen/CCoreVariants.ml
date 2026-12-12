@@ -14,10 +14,7 @@ open CCoreUtils
 let tag_size = 16
 let tag_ty = tint tag_size
 
-(* a variant arm: constructor, discriminant tag, and payload fields.
-   (the honest downstream view of an event: nothing here is fabricated,
-   unlike is_packet/has_payload, which only translation knows and which are
-   carried at runtime in the event's meta.) *)
+(* a variant arm: constructor, discriminant tag, and payload fields *)
 type arm = {ctor : cid; tag : int; params : params}
 
 let arm_tag_cid evid = cid (Printf.sprintf "%s_tag" (Cid.name evid));;
@@ -147,10 +144,8 @@ let lower decls =
   in
   let arms = List.map arm_of_sig sigs in
   let struct_body = variant_struct_ty arms in
-  (* the variant's name now carries its lowered struct body: substitute it into
-     every reference (including inside other carried definitions, e.g. the
-     envelope's `data` field), so the constructors' and matches' field
-     projections resolve. *)
+  (* substitute the lowered struct body into every reference to event_variant_cid
+     (including inside the envelope's `data` field) so projections resolve *)
   let tvariant = tabstract_cid event_variant_cid struct_body in
   let set_variant_body ty = match ty.raw_ty with
     | TName(cid, _) when Cid.equal cid event_variant_cid -> tvariant

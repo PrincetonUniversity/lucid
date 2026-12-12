@@ -124,7 +124,7 @@ let main () =
   | `Assoc per_port ->
     let encode_entry port (entry : Yojson.Basic.t) =
       match entry with
-      (* case: structured event -> depase *)
+      (* case: structured event -> deparse *)
       | `Assoc fields when List.mem_assoc "name" fields ->
         let located =
           `Assoc
@@ -136,7 +136,7 @@ let main () =
          | [ IEvent { iev; _ } ] ->
            `Assoc (event_to_json iev @ [ "wire_bytes", `String (hex (wire iev)) ])
          | _ -> fail "bad expected event")
-      (* case: unparsed packet -> check its wellformed and copy over *)
+      (* case: unparsed packet -> check it's wellformed and copy over *)
       | `Assoc [ ("bytes", `String b) ] ->
         let b = String.lowercase_ascii b in
         if String.length b mod 2 <> 0

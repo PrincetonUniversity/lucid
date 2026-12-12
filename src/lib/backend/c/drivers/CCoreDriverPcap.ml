@@ -6,15 +6,11 @@ open CCoreUtils
    pipeline; this driver supplies the pcap port map and packet library, and its
    own receive, dispatch and main loop, which keep the virtual clock.
 
-   The clock. A record's timestamp is its packet's arrival time (inputs are read
-   at nanosecond precision). Records from every port, recirculated events and
-   delayed outputs are handled in time order. An event is stamped by the arrival
-   rule (the clock advances to a later arrival; an earlier one takes the clock),
-   and that stamp is Sys.time(). An output leaves at the stamp plus the larger of
-   its delay and the latency (`--latency-ns N`, default 0): a recirculation
-   arrives then, an output record is written with that time. The latency models
-   a platform's (a Tofino's is about 600 ns, which Lucid's interpreter models);
-   compiled C adds none of its own.
+   The clock: each input record's timestamp (nanosecond precision) is its
+   arrival time. Inputs across ports, recirculations, and delayed outputs are
+   processed in time order; an event's timestamp advances the clock if later,
+   else takes the current clock, and backs Sys.time(). Outputs leave at that
+   stamp plus max(delay, --latency-ns) (default latency 0).
 
    Ports are wired like the raw-socket driver, but each binds an input AND output file:
      ./lucidprog --interface 0:in0.pcap:out0.pcap --interface 1:in1.pcap:out1.pcap

@@ -168,13 +168,9 @@ let array_create_check ty_opt constr_exp =
 ;;
 
 let array_update_complex_cid = Cid.create ["Array"; "update_complex"] ;;
-(* array.update_complex(array, index, memop function, memop arg1, memop arg2, memop arg 3) *)
-(* make sure that: 
-    1. array is an array with a cell type
-    2. index is an int
-    3. the memop function takes 3 arguments and returns a value of the same type as the array's cell type
-    4. the forwarded memop args match the array's cell type
-*)
+(* Array.update_complex(array, index, memop, arg1, arg2, default_val):
+   index must be an int; memop takes cell-typed args and returns (cell_ty, cell_ty);
+   arg1, arg2, and default_val must match the array's cell type. *)
 let array_update_complex_check _ exp = 
   let _, args = extract_ecall exp in
   if List.length args <> 6 then 
@@ -209,9 +205,7 @@ let array_update_complex_check _ exp =
     | _ -> ty_err "Array.update_complex call is malformed.";
 ;;
 
-(* parse functions *)
-(* the generate builtins: rewritten away by CCoreHandlers, never declared;
-   their calls are typed here *)
+(* generate builtins: typed here, rewritten away by CCoreHandlers *)
 let generate_arg_check name arg_tys _ exp =
   let _, args = extract_ecall exp in
   if List.length args <> List.length arg_tys then

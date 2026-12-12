@@ -81,7 +81,7 @@ let config = dforiegn {|
 static uint64_t g_latency_ns = 0;
 |}
 
-(* misc helpers: the port table, packet counter, and Sys.time() clock *)
+(* cursor init and Sys.time() clock *)
 let helpers_lib = dforiegn [%string {|
  void init_cursor(uint8_t*  buf , uint32_t len , %{packet_t_ptr_ty}  bytes ){
     bytes->start = buf;
@@ -389,12 +389,9 @@ static void do_dispatch(void) {
 }
 |}]
 
-(* ===== TX: clone packets and route recircs back to dispatch input queue  ===== *)
-(* With a calendar (a program that delays, or the pcap driver, whose latency is an
-   option), a clone whose delay -- the larger of its own and g_latency_ns -- is not
-   0 waits there until the sender's stamp plus that delay; do_timers then emits it
-   as the transmit stage would. A clone leaves at a departure time: a
-   recirculation arrives then, an output is written with it (where a driver can). *)
+(* TX: clone outputs, route recirculations back to dispatch_in, and deparse/send
+   port outputs. When calendar is enabled, outputs with delay > 0 (or g_latency_ns)
+   wait in the calendar until sender_timestamp + delay and are released by do_timers. *)
 let tx ~calendar ~has_delays =
   let own_delay = if has_delays then "oe->delay" else "0" in
   let timers = if calendar then {|

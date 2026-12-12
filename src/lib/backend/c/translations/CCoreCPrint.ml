@@ -3,10 +3,6 @@ open CCoreExceptions
 open CCoreUtils
 let sprintf = Printf.sprintf
 
-(* TODO:   
-*)
-
-
 (* split on newlines, indent each newline by n spaces, combine back into string *)
 let indent n str = str |> String.split_on_char '\n' |> List.map (fun s -> String.make n ' ' ^ s) |> String.concat "\n"
 let comma_sep fn lst = String.concat ", " (List.map fn lst)
@@ -33,9 +29,8 @@ let id_to_string id =
   match Id.to_id id with
   | (s, 0) -> s
   | (s, i) -> s ^ "_" ^ string_of_int i
-let cid_to_string (cid : Cid.t) = 
+let cid_to_string (cid : Cid.t) =
   String.concat "_" (List.map id_to_string (Cid.to_ids cid))
-  (* Cid.to_string cid *)
 
 
 let rec raw_ty_to_string ?(use_abstract_name=false) (r: raw_ty) : (string * string) =
@@ -198,8 +193,6 @@ and op_to_string (op: op) (args: exp list) : string =
   | Slice (i, j), [a] -> exp_to_string a ^ "[" ^ string_of_int i ^ ":" ^ string_of_int j ^ "]"
   | Hash _, _ -> err "hash ops are lowered to function calls by CCoreSystem.process_hashes"
   | Cast new_ty, [a] ->
-    (* casting is only between plain types (not bit-ints). This is safe because bitints 
-       must be stored in structs, where the mod is done automatically. *)
     let int_ty_str = base_ty_to_string ~use_abstract_name:true (new_ty) in
     "((" ^ int_ty_str ^ ")(" ^ exp_to_string a ^"))"
   | Conc, args -> String.concat "++" ((List.map exp_to_string args))

@@ -57,7 +57,7 @@ let tuple_assign_checker = object
 end
 
 
-(* A field may only cross a byte boundary if its byte-aligned at its start or end. *)
+(* A field may only cross a byte boundary if it's byte-aligned at its start or end. *)
 let byte_layout_ok (widths : int list) : bool =
   let rec go off = function
     | [] -> off mod 8 = 0
@@ -113,9 +113,8 @@ let stmt_bits stmt = read_skip_bits (fun v -> v#visit_statement () stmt)
 let exps_bits exps = read_skip_bits (fun v -> List.iter (v#visit_exp ()) exps)
 
 let check_payload_alignment payload_event_names decls =
-  (* the generated event in a parser return is a mk_<event>(...) call; map it
-     back to the event name (the same name-keyed convention translation uses) *)
-  let payload_event_name fcid = (* Some <event name> iff fcid is a payload event's mk_ ctor *)
+  (* map a mk_<event> constructor call back to <event> if it's a payload event *)
+  let payload_event_name fcid =
     let n = Cid.name fcid in
     if String.length n > 3 && String.sub n 0 3 = "mk_" then (
       let ev_name = String.sub n 3 (String.length n - 3) in
@@ -198,7 +197,7 @@ let ptr_checker =
     
     method! visit_decl env decl =
       match decl.d with
-      (* skip ffuns *)
+      (* skip foreign code *)
       | DForiegn _ -> ()
       | DFun(_, _, _, _, BForiegn _) -> ()
       | _ ->

@@ -82,11 +82,6 @@ let pack_hash_args =
   end
 ;;
 
-(* event numbering happens in the frontend (EventFormat.set_event_nums, re-run
-   after event monomorphization); a fill-in-the-blanks copy of it lived here for
-   the C pipeline but was a no-op -- CoreToCCore now checks numbers are present
-   when it turns them into variant tags. *)
-
 let warn str =
   Console.show_message str ANSITerminal.Yellow "Unsupported feature"
 ;;
@@ -133,9 +128,7 @@ let implicit_payloads ds =
         DEvent(id, nopt, esort, params)
       method! visit_DHandler () id hdl_sort (params, stmt) =
         let params = List.filter (fun (_, ty) -> not (is_payload ty)) params in
-        (* recurse into the body too, so a generate that passes the payload param
-           (e.g. a reflector `generate ev(.., pl)`) has that arg stripped by visit_exp
-           below -- otherwise the stripped param `pl` is left dangling in the body. *)
+        (* recurse into body so stripped payload params are also removed from generate calls *)
         super#visit_DHandler () id hdl_sort (params, stmt)
       method! visit_exp () exp =
         let exp = super#visit_exp () exp in

@@ -76,11 +76,9 @@ and e =
   | ERecord of cid list * exp list
   | EDeref of exp
 
-and call_kind = 
+and call_kind =
   | CFun
-  | CVariant 
-  (* a call to a builtin is annotated with the original 
-     builtin function and arguments *)
+  | CVariant
 
 and exp = {e:e; ety:ty; espan : sp}
 
@@ -170,7 +168,6 @@ let events_cid = Cid.create ["event_t"]
 let event_variant_cid = Cid.create ["event_variant_t"]
 let event_meta_cid = Cid.create ["event_meta"]
 let tevariant_def sigs = ty (TVariant sigs)
-(* let trecord labels tys = ty (TRecord(labels, tys)) *)
 let trecord pairs =
   let cids, tys = List.split pairs in
   ty (TRecord(cids, tys))
@@ -192,8 +189,6 @@ let tlist ele_ty len = ty (TList(ele_ty, len))
 let tname ?def cid = ty (TName(cid, def))
 let textern = tname (Cid.create ["_extern_ty_"])
 let tbuiltin cid tyargs = ty (TBuiltin(cid, tyargs))
-(* let tgroup_cid = Cid.create ["Group"]
-let tgroup = tbuiltin tgroup_cid [] *)
 
 (* a named type carrying its structural definition *)
 let tabstract n inner_ty = ty (TName(Cid.create [n], Some inner_ty))
@@ -394,9 +389,6 @@ let eop op es =
         | _ -> failwith "project expects record or union arg"
       in
       let labels_ts = List.combine labels ts in
-      (* print_endline ("looking for id: "^(Id.to_string id));
-      print_endline ("in ids: "^(String.concat " , " (List.map Id.to_string labels))); *)
-      (* let _, ty = List.find (fun (label, _) -> Id.equal label id) labels_ts in *)
       let _, ty = List.find (fun (label, _) -> Cid.name label = Cid.name id) labels_ts in
       ty
     
@@ -450,24 +442,17 @@ let ecall_op (f: exp) args = ecall f args
 let eevent = ecall_kind CVariant
 
 (* ----- the event envelope: { meta; data : variant } ----- *)
-(* each event has its own monomorphic constructor `mk_<event> : params -> events`
-   (no runtime tag dispatch -- the constructor is statically known at every
-   construction site). this names it. *)
+(* monomorphic event constructor name: mk_<ctor> *)
 let mk_event_cid_of ctor = Cid.create ["mk_" ^ Cid.name ctor]
-(* the .data projection of an event envelope, explicitly typed as the variant
-   (the envelope is a TName, so the projection type can't be inferred) *)
+(* projections on the event envelope (explicitly typed since the envelope is a TName) *)
 let event_data ev = exp (EOp(Project (cid"data"), [ev])) tevent_variant ev.espan
-(* the .meta projection of an event envelope, and the .meta.is_packet field
-   within it; explicitly typed for the same reason as event_data. *)
 let event_meta ev = exp (EOp(Project (cid"meta"), [ev])) tevent_meta ev.espan
 let event_is_packet ev = exp (EOp(Project (cid"is_packet"), [event_meta ev])) (ty (TInt 8)) ev.espan
-(* meta.timestamp -- the per-event nanosecond stamp written by the driver at dequeue;
-   Sys.time() lowers to its low 32 bits on the handler's current event. *)
+(* meta.timestamp: per-event nanosecond timestamp set by the driver (Sys.time() reads low 32 bits) *)
 let event_timestamp ev = exp (EOp(Project (cid"timestamp"), [event_meta ev])) (ty (TInt 48)) ev.espan
-(* meta.in_port -- the ingress port, written by the driver at RX (and inherited by
-   recirculated events); the `ingress_port` builtin lowers to a read of this. *)
+(* meta.in_port: ingress port set by the driver at RX, or 196 on recirculation *)
 let event_in_port ev = exp (EOp(Project (cid"in_port"), [event_meta ev])) (ty (TInt 32)) ev.espan
-(* construct an event by calling ctor's monomorphic constructor mk_<ctor>(args) *)
+(* construct an event via its monomorphic constructor mk_<ctor>(args) *)
 let emk_event_for ctor args =
   ecall (efunref (mk_event_cid_of ctor) (tfun (List.map (fun a -> a.ety) args) tevent)) args
 
@@ -479,10 +464,10 @@ let ederef inner =
 let elistget arr idx =
   match (base_type arr.ety).raw_ty with
   | TList _ ->
-    (* value-semantic vector index; CCoreCForm.lower_vecs lowers it to deref-of-plus *)
+    (* value-semantic vector index *)
     eop Idx [arr; idx]
   | _ ->
-    (* bare pointer (e.g. a packet buffer): genuine pointer arithmetic + deref *)
+    (* bare pointer (e.g. a packet buffer): pointer arithmetic + deref *)
     ederef (eop Plus [arr; idx])
 
 
@@ -603,10 +588,7 @@ let stupleassign ids rhs_exp = sass (OTupleAssign ids) rhs_exp
 let stuplelocal ids tys rhs_exp = sass (OTupleLocal(ids, tys)) rhs_exp
 let slocal id ty exp = sass (OLocal(id, ty)) exp
 let sassign id exp = sass (OAssign (evar id exp.ety)) exp
-let slistset arr idx exp = sass (OAssign(elistget arr idx)) exp 
-(* let slistset_exp arr idx bound exp = 
-  let arrlen = arrlen_const_mod idx bound in 
-  slistset arr arrlen exp *)
+let slistset arr idx exp = sass (OAssign(elistget arr idx)) exp
 let sif cond s_then s_else = s (SIf(cond, s_then, s_else)) Span.default
 let smatch match_exp branches = s (SMatch(match_exp, branches)) Span.default
 let snoop = s SNoop Span.default

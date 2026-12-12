@@ -1,4 +1,4 @@
-(* CCore system function implementations (time, random, and hasn)  *)
+(* CCore system function implementations (hash, checksum, flood) *)
 open CCoreSyntax
 open CCoreExceptions
 open CCoreUtils
@@ -7,9 +7,8 @@ open Str
 (* for now, group type is an alias for port type *)
 let port_ty = tint (CConfig.c_cfg.port_id_size) ;;
 
-(* Sys.time() is not a function here: CCoreHandlers rewrites each call to a read of the
-   current event's meta.timestamp, which the driver stamps at dequeue (see
-   CCoreSyntax.event_timestamp / replace_sys_time). *)
+(* Sys.time() is not a function here: CCoreHandlers.replace_meta_builtins rewrites
+   each call to a read of the current event's meta.timestamp. *)
 
 (* Flood was a core builtin, now a Sys function *)
 let sys_flood = 
@@ -188,6 +187,6 @@ let process_hashes decls =
 ;;
 
 let process decls =
-  sys_flood:: (*add the functions, replace group types with port types *)
+  sys_flood:: (* add sys_flood and lower hash/checksum ops *)
   process_hashes decls
 ;;
