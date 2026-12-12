@@ -2,11 +2,11 @@
 
 This branch improves `lucidcc`, the Lucid to C compiler, from a prototype 
 with many bugs, no tests, and poor performance, to a usable (beta stage) compiler. 
-The main additions are support for background and delayed events, 
-more efficient exact-match tables, and a new testing framework for 
+The main include support for background and delayed events, 
+efficient exact-match tables, and a testing framework for 
 validating equivalence of interpreter and compiler output. 
 
-There are also *many* smaller improvements and bug fixes.
+There are also *many* improvements and bug fixes to the C compiler.
 
 
 ## Testing instructions
@@ -44,15 +44,60 @@ make
 
 *Note: On Linux, you may have write issues if your user id is not 1000 (`id -u`). In that case, you can try running `chmod -R a+rwX .` from the root of the lucid repo before starting.*
 
+5. Test the new C compiler (inside the container, from the `lucid` directory)
 
-5. Test the new C compiler
-**TODO: fill in**
+Compile and run some programs with async and delayed events. 
+`examples/lucidcc/delay.dpt` uses delayed events, and `examples/lucidcc/scanloop.dpt` 
+has a background event that recirculates forever alongside packet processing. 
+Each command runs the program in the interpreter and as a compiled DPDK binary, 
+then checks that the two outputs match:
 
-- Compile and run some programs with async and delayed events
+```bash
+./test/ltf/ltf.py suite examples/lucidcc test/ltf/cases -k delay --test interp,dpdk --validate dpdk
+./test/ltf/ltf.py suite examples/lucidcc test/ltf/cases -k scanloop --test interp,dpdk --validate dpdk
+```
+expected output: 
+```
+PASS  delay [interp]
+PASS  delay [dpdk]
+PASS  delay [dpdk = interp]
+-----
+3 passed, 0 failed
+```
 
-- Run simple benchmarks to compare table implementations
+- Run simple benchmarks to compare table implementations (about 1 minute):
 
-- Try out the new testing and benchmark harnesses
+```bash
+./test/bench_lucidcc/benchmarks/table_size/run.py --sizes 0,256,4096 --warmup 1 --duration 2
+```
+expected output (exact numbers will vary, the important part is the constant performance of the exact table as entries increases, vs the ternary which slows down): 
+```
+traffic: miss
+ entries      exact pkt/s    ns/pkt   +ns vs 0    ternary pkt/s    ns/pkt   +ns vs 0
+       0        3,585,848     278.9        0.0        3,541,267     282.4        0.0
+     256        3,490,754     286.5        7.6        2,350,688     425.4      143.0
+    4096        3,466,969     288.4        9.6          396,532    2521.9     2239.5
+```
+
+- Try out the new testing and benchmark harnesses. The full test suite 
+  (1-2 minutes) and a single throughput benchmark:
+
+```bash
+make test-ltf-dpdk
+```
+expected output: 
+```
+53 passed, 0 failed
+```
+
+```bash
+./test/bench_lucidcc/bench.py examples/lucidcc/ethswaprefl.dpt test/bench_lucidcc/workloads/ethswaprefl.json
+```
+```
+bench: ethswaprefl-ethswaprefl: rx 3,591,029 pkt/s (min 3,526,597, max 3,612,743), tx 3,591,029 pkt/s, recirc 0 pkt/s
+```
+
+
 
 
 
