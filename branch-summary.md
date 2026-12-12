@@ -2,7 +2,7 @@
 
 This branch improves `lucidcc`, the Lucid to C compiler, from a prototype with many bugs, no tests, and poor performance, to a usable (beta stage) compiler. 
 
-The main include support for background and delayed events, efficient exact-match tables, and a testing framework for validating equivalence of interpreter and compiler output. There are also *many* improvements and bug fixes to the C compiler.
+The main additions include support for background and delayed events, efficient exact-match tables, and a testing framework for validating equivalence of interpreter and compiler output. There are also *many* improvements and bug fixes to the C compiler.
 
 ## Testing instructions
 
@@ -64,7 +64,7 @@ PASS  delay [dpdk]
 1 passed, 0 failed
 ```
 
-You can also inspect the compiler and the outputs of the test run in the work directory. In the pcap output log for `delay.dpt`, you can see the delays at 1ms and 2.25ms intervals added to the copies of the packets sent out: 
+You can also inspect the compiler and the outputs of the test run in the work directory. In the pcap output log for `delay.dpt`, you can see the delays at 1ms and 2.5ms intervals added to the copies of the packets sent out: 
 ```bash
 ubuntu@d341ccb8bffc:~/lucid$ ls delay_out/
 dpdk  encoded  run_dpdk_test.log  run_dpdk_test.py
@@ -102,10 +102,6 @@ The exact match table uses hashing instead of scanning to provide expected const
 The output will tell you what it's running and report a summary table at the end.
 
 ```bash
-ubuntu@d341ccb8bffc:~/lucid$ tcpdump -r delay_out/encoded/in_1.pcap -ttttt
-reading from file delay_out/encoded/in_1.pcap, link-type EN10MB (Ethernet), snapshot length 65535
- 00:00:00.000000 00:00:00:00:00:02 (oui Ethernet) > 00:00:00:00:00:01 (oui Ethernet) Null Information, send seq 0, rcv seq 0, Flags [Response], length 6
-	0x0000:  0001 0000 0000                           ......
 ubuntu@d341ccb8bffc:~/lucid$ ./test/bench_lucidcc/benchmarks/table_size/run.py --sizes 0,256,4096 --warmup 1 --duration 2
 bench: ethswaprefl_table-table_0_miss: rx 3,802,799 pkt/s (min 3,799,443, max 3,806,155), tx 3,802,799 pkt/s, recirc 0 pkt/s
 bench: ethswaprefl_ternary_table-table_0_miss: rx 3,806,440 pkt/s (min 3,743,346, max 3,869,534), tx 3,806,440 pkt/s, recirc 0 pkt/s
@@ -221,7 +217,7 @@ This branch introduces 3 tools for testing `lucidcc`:
 - This branch also adds the `docker/dpdk` image, a minimal DPDK container.
 
 ### Drivers
-`lucidcc` generates three kinds of code: fixed libraries, that are always the same; program-specific code (the translation of the Lucid program); and platform-specific boilerplace, to get packets in and out of the program code. 
+`lucidcc` generates three kinds of code: fixed libraries, that are always the same; program-specific code (the translation of the Lucid program); and platform-specific boilerplate, to get packets in and out of the program code. 
 
 This branch refactored the `lucidcc` backend to produce the platform-specific boilerplate as "drivers", where each driver supports a different packet IO library. There are currently 3 different drivers for `lucidcc`, the dpdk driver is currently the primary focus. 
   - **dpdk.** The DPDK implementation uses rte_rings, embeds event structures into 
