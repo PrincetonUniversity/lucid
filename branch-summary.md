@@ -167,7 +167,7 @@ PASS  bitfields [dpdk = interp]
 
 ```
 
-## Release notes
+## More detailed release notes
 
 ### Core Lucid features
 A number of core features were missing from `lucidcc`, which this branch added.

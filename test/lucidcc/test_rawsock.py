@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-# Two tests for the raw-socket driver (lucidcc --rawsock):
-#   - reflector: send 100 UDP packets, check the count + MAC swap on the way back 
-#     (the switch binds port 0 to veth0; we send/capture on veth1);
-#   - scanloop:  feed one recirculating `tick` + 10 `pkt_in`, check all 10 `pkt_out` come back
-#     -- proving the pipeline interleaves the endless recirc with fresh input.
+# Smoke tests for the raw-socket driver (lucidcc --rawsock):
+#   - reflector: send 100 UDP packets, check count and MAC swap
+#   - scanloop:  send 1 endless `tick` + 10 `pkt_in`, check all 10 `pkt_out` return
 #
-# To test in a container, run lucidcc on the host to generate lucidprog.c, then run the test:
-#   sudo python3 test_rawsock.py --gen   # compile lucid to c
-#   sudo python3 test_rawsock.py         # gcc + run + check
-# Needs root.
+# Usage:
+#   python3 test_rawsock.py --gen        # generate lucidprog.c
+#   sudo python3 test_rawsock.py         # compile, run over veth/feth, and check
 
 import os
 import sys

@@ -97,8 +97,7 @@ def lucid_frame(tag, *fields):
 
 
 def event_tags(build_dir_or_cfile, *required):
-    """Read the event -> tag mapping straight from the generated C (`<name>_tag = N;`),
-    so tests track lucidcc's numbering instead of hardcoding it."""
+    """Parse event -> tag mappings (<name>_tag = N;) from generated C."""
     cfile = build_dir_or_cfile
     if os.path.isdir(cfile):
         cfile = os.path.join(cfile, "lucidprog.c")
@@ -113,7 +112,7 @@ def event_tags(build_dir_or_cfile, *required):
 # ---- reflector traffic + check ------------------------------------------------
 
 def reflector_pcap(path, n, pload_size=64):
-    """N identical UDP packets (raw ethernet payload), the reflector's input."""
+    """Write n identical UDP/Ethernet packets for the reflector test."""
     from scapy.all import Ether, IP, UDP, Raw, wrpcap
     pkts = [Ether(dst="ff:ff:ff:ff:ff:ff", src="00:11:22:33:44:55") /
             IP(dst="10.0.0.1") / UDP(dport=5000) / Raw(load=bytes(pload_size))
@@ -123,8 +122,7 @@ def reflector_pcap(path, n, pload_size=64):
 
 
 def reflector_check(send_pcap, recv_pcap):
-    """The reflector swaps src/dst MAC: every received packet must be a swapped copy,
-    and counts must match."""
+    """Check that every received packet has swapped src/dst MACs and counts match."""
     from scapy.all import Ether, rdpcap
     sent = rdpcap(send_pcap)
     try:
@@ -143,12 +141,11 @@ def reflector_check(send_pcap, recv_pcap):
     print("[+] PASS: counts match and MACs are swapped"); return True
 
 
-NS_MAGIC = 0xa1b23c4d   # a nanosecond pcap (the pcap driver always writes its outputs at nanosecond precision)
+NS_MAGIC = 0xa1b23c4d   # nanosecond pcap magic (used by the pcap driver)
 
 
 def write_pcap(path, frames, times=None):
-    """Ethernet pcap: zero timestamps, or with `times` (nanoseconds, one per frame) a
-    nanosecond pcap, so that a test can check the pcap driver's departure times."""
+    """Write an Ethernet pcap (microsecond with zero timestamps, or nanosecond if times are given)."""
     magic = 0xa1b2c3d4 if times is None else NS_MAGIC
     times = times if times is not None else [0] * len(frames)
     with open(path, "wb") as f:
@@ -186,10 +183,8 @@ def write_frames(path, frames):
     wrpcap(path, [Ether(f) for f in frames])
 
 
-# ---- scanloop (dispatch scheduling / no-starvation) ---------------------------
-# scanloop.dpt: an endless self-recirculating `tick` plus a `pkt_in` handler that emits
-# one `pkt_out` per input. Feed [tick, pkt_in(1..N)] and expect all N pkt_out back --
-# proving the driver interleaves recirc with fresh input instead of looping on `tick`.
+# ---- scanloop (recirculation non-starvation) ----------------------------------
+# Feeds 1 endless `tick` + N `pkt_in` frames and checks all N `pkt_out` return.
 
 def scanloop_frames(tags, n):
     """[one endless tick] ++ [pkt_in(1), .. pkt_in(n)] as raw Lucid frames."""
@@ -218,7 +213,7 @@ def scanloop_check(recv_pcap, pkt_out_tag, n):
 # ---- veth / subprocess plumbing (Linux + macOS, root) --------------------------
 
 def sudo(cmd):
-    """Prefix cmd with sudo if not already root. Redundant sudos garble output."""
+    """Prefix cmd with sudo if not already root."""
     return cmd if os.geteuid() == 0 else ["sudo"] + cmd
 
 
@@ -245,8 +240,7 @@ def ensure_veths(a, b):
 
 
 def start_capture(iface, out_pcap, capture_filter, count=None):
-    """tcpdump inbound traffic on iface matching capture_filter (tcpdump syntax) to
-    out_pcap, stopping after `count` packets if given. Returns the Popen."""
+    """Start tcpdump capturing inbound traffic on iface to out_pcap."""
     if os.path.exists(out_pcap):
         os.remove(out_pcap)
     cmd = sudo(["tcpdump", "-i", iface, "-Q", "in", "-w", out_pcap, "-B", "4096"])
