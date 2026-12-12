@@ -10,9 +10,9 @@ Lucid also has an interpreter that defines the intended semantics of the languag
 
 ## Major updates
 
-- 12/2026[C Compiler](https://github.com/PrincetonUniversity/lucid/tree/main/docs/release-notes/26.6.c-refactor.md). Major overhaul of the Lucid-to-C compiler, which is now functionally complete and produces working (but not yet optimized) DPDK-C programs. 
+- 12/2026. [C Compiler](https://github.com/PrincetonUniversity/lucid/tree/main/docs/release-notes/26.6.c-refactor.md). Major overhaul of the Lucid-to-C compiler, which is now functionally complete and produces working (but not yet optimized) DPDK-C programs. 
 
-- 9/2026 [Interpreter improvements](https://github.com/PrincetonUniversity/lucid/tree/main/docs/release-notes/26.2.interp-io.md). Added support for raw-socket input to the interpreter, improvements to its topology configuration, and a significant refactoring of the interpreter's core code.
+- 9/2026. [Interpreter improvements](https://github.com/PrincetonUniversity/lucid/tree/main/docs/release-notes/26.2.interp-io.md). Added support for raw-socket input to the interpreter, improvements to its topology configuration, and a significant refactoring of the interpreter's core code.
 
 ## Getting Started
 
