@@ -1,6 +1,6 @@
 # The Lucid / DPT (data plane threads) language
 
-Lucid is a high-level network programming language, focused on the data plane. Many data-plane functions and algorithms are easy to understand and quite elegant on a conceptual level. Unfortunately, when they are implemented and optimized in low-level languages like P4 or C, they turn into code that is convoluted, difficult to understand, and target-dependent -- especially if it's written by an LLM.
+Lucid is a high-level network programming language, focused on the data plane. Many data-plane functions and algorithms are easy to understand and quite elegant on a conceptual level. Unfortunately, when they are implemented and optimized in low-level languages like P4 or C, the code becomes convoluted, difficult to understand, and target-dependent.
 
 Lucid's goal is to let you write sophisticated network functions and line-rate algorithms that are clear, modular, and easy to understand; with a compiler that can generate very efficient code optimized for line-rate PISA switches or DPDK-compatible general-purpose processors. 
 
