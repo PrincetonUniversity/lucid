@@ -1,0 +1,50 @@
+dpt: Simulating...
+dpt: Using random seed: 1
+
+t=5000: Parsing packet 0800000002220800000001119999cafebabe at switch 0, port 1
+t=5000: Handling packet event eth_pkt(8796093022754,8796093022481,39321,cafebabe) at switch 0, port 1
+sw 0 port 1 -> 2 : unicast dst=8796093022754
+t=6000: Parsing packet 0800000003330800000001119999cafebabe at switch 0, port 1
+t=6000: Handling packet event eth_pkt(8796093023027,8796093022481,39321,cafebabe) at switch 0, port 1
+sw 0 port 1 -> 3 : unicast dst=8796093023027
+t=7000: Parsing packet 0000000000990800000001119999cafebabe at switch 0, port 1
+t=7000: Handling packet event eth_pkt(153,8796093022481,39321,cafebabe) at switch 0, port 1
+sw 0 port 1 : flood unknown dst=153
+t=8000: Parsing packet ffffffffffff0800000001119999cafebabe at switch 0, port 1
+t=8000: Handling packet event eth_pkt(281474976710655,8796093022481,39321,cafebabe) at switch 0, port 1
+sw 0 port 1 : flood unknown dst=281474976710655
+dpt: Final State:
+
+Switch 0 : {
+
+ Pipeline : [
+    mac_lookup(0) :[
+  {key: ((8796093022481,281474976710655)); action: mac_forward(1)}
+  {key: ((8796093022754,281474976710655)); action: mac_forward(2)}
+  {key: ((8796093023027,281474976710655)); action: mac_forward(3)}
+  {key: ((8796093023300,281474976710655)); action: mac_forward(4)}
+  {default_action: mcast_action(0);}
+]
+  ]
+
+ Events :   [ ]
+
+ Exits :    [
+    bytes(0800000002220800000001119999cafebabe) at port 2, t=5600
+    bytes(0800000003330800000001119999cafebabe) at port 3, t=6600
+    eth_pkt(153,8796093022481,39321,cafebabe) at port -2, t=7000
+    bytes(0000000000990800000001119999cafebabe) at port 4, t=7600
+    bytes(0000000000990800000001119999cafebabe) at port 3, t=7600
+    bytes(0000000000990800000001119999cafebabe) at port 2, t=7600
+    eth_pkt(281474976710655,8796093022481,39321,cafebabe) at port -2, t=8000
+    bytes(ffffffffffff0800000001119999cafebabe) at port 4, t=8600
+    bytes(ffffffffffff0800000001119999cafebabe) at port 3, t=8600
+    bytes(ffffffffffff0800000001119999cafebabe) at port 2, t=8600
+  ]
+
+ Drops :    [ ]
+
+ packet events handled: 4
+ total events handled: 4
+
+}

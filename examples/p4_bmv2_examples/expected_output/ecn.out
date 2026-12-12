@@ -1,0 +1,157 @@
+dpt: Simulating...
+dpt: Using random seed: 1
+
+t=100: Handling event queue_decr() at switch 0, port 0
+t=200: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=200: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : OK   dst=167772674 depth=1 -> port 2
+t=201: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=201: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : OK   dst=167772674 depth=2 -> port 2
+t=202: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=202: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : OK   dst=167772674 depth=3 -> port 2
+t=203: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=203: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : OK   dst=167772674 depth=4 -> port 2
+t=204: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=204: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : MARK dst=167772674 depth=5 (>4) -> ecn=11
+t=205: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=205: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : MARK dst=167772674 depth=6 (>4) -> ecn=11
+t=206: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=206: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : MARK dst=167772674 depth=7 (>4) -> ecn=11
+t=207: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=207: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : MARK dst=167772674 depth=8 (>4) -> ecn=11
+t=208: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=208: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : DROP dst=167772674 (depth=9 > 8)
+t=209: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=209: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : DROP dst=167772674 (depth=10 > 8)
+t=210: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=210: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : DROP dst=167772674 (depth=11 > 8)
+t=211: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=211: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : DROP dst=167772674 (depth=12 > 8)
+t=212: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=212: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : DROP dst=167772674 (depth=13 > 8)
+t=213: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=213: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : DROP dst=167772674 (depth=14 > 8)
+t=700: Handling event queue_decr() at switch 0, port 196
+t=1300: Handling event queue_decr() at switch 0, port 196
+t=1900: Handling event queue_decr() at switch 0, port 196
+t=2500: Handling event queue_decr() at switch 0, port 196
+t=3100: Handling event queue_decr() at switch 0, port 196
+t=3700: Handling event queue_decr() at switch 0, port 196
+t=4300: Handling event queue_decr() at switch 0, port 196
+t=4900: Handling event queue_decr() at switch 0, port 196
+t=5500: Handling event queue_decr() at switch 0, port 196
+t=6100: Handling event queue_decr() at switch 0, port 196
+t=6700: Handling event queue_decr() at switch 0, port 196
+t=7300: Handling event queue_decr() at switch 0, port 196
+t=7900: Handling event queue_decr() at switch 0, port 196
+t=8500: Handling event queue_decr() at switch 0, port 196
+t=9100: Handling event queue_decr() at switch 0, port 196
+t=9700: Handling event queue_decr() at switch 0, port 196
+t=10300: Handling event queue_decr() at switch 0, port 196
+t=10900: Handling event queue_decr() at switch 0, port 196
+t=11500: Handling event queue_decr() at switch 0, port 196
+t=12100: Handling event queue_decr() at switch 0, port 196
+t=12700: Handling event queue_decr() at switch 0, port 196
+t=13300: Handling event queue_decr() at switch 0, port 196
+t=13900: Handling event queue_decr() at switch 0, port 196
+t=14500: Handling event queue_decr() at switch 0, port 196
+t=15100: Handling event queue_decr() at switch 0, port 196
+t=15700: Handling event queue_decr() at switch 0, port 196
+t=16300: Handling event queue_decr() at switch 0, port 196
+t=16900: Handling event queue_decr() at switch 0, port 196
+t=17500: Handling event queue_decr() at switch 0, port 196
+t=18100: Handling event queue_decr() at switch 0, port 196
+t=18700: Handling event queue_decr() at switch 0, port 196
+t=19300: Handling event queue_decr() at switch 0, port 196
+t=19900: Handling event queue_decr() at switch 0, port 196
+t=20500: Handling event queue_decr() at switch 0, port 196
+t=21100: Handling event queue_decr() at switch 0, port 196
+t=21700: Handling event queue_decr() at switch 0, port 196
+t=22300: Handling event queue_decr() at switch 0, port 196
+t=22900: Handling event queue_decr() at switch 0, port 196
+t=23500: Handling event queue_decr() at switch 0, port 196
+t=24100: Handling event queue_decr() at switch 0, port 196
+t=24700: Handling event queue_decr() at switch 0, port 196
+t=25300: Handling event queue_decr() at switch 0, port 196
+t=25900: Handling event queue_decr() at switch 0, port 196
+t=26500: Handling event queue_decr() at switch 0, port 196
+t=27100: Handling event queue_decr() at switch 0, port 196
+t=27700: Handling event queue_decr() at switch 0, port 196
+t=28300: Handling event queue_decr() at switch 0, port 196
+t=28900: Handling event queue_decr() at switch 0, port 196
+t=29500: Handling event queue_decr() at switch 0, port 196
+t=30000: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=30000: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : OK   dst=167772674 depth=1 -> port 2
+t=30100: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=30100: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : OK   dst=167772674 depth=2 -> port 2
+t=30101: Handling event queue_decr() at switch 0, port 196
+t=30200: Parsing packet 08000000010008000000010108004501001400000000400063e70a0001010a000202 at switch 0, port 1
+t=30200: Handling packet event ipv4_pkt(8796093022464,8796093022465,2048,4,5,0,1,20,0,0,0,64,0,25575,167772417,167772674,) at switch 0, port 1
+sw 0 : OK   dst=167772674 depth=2 -> port 2
+t=30701: Handling event queue_decr() at switch 0, port 196
+t=31301: Handling event queue_decr() at switch 0, port 196
+t=31901: Handling event queue_decr() at switch 0, port 196
+t=32501: Handling event queue_decr() at switch 0, port 196
+t=33101: Handling event queue_decr() at switch 0, port 196
+t=33701: Handling event queue_decr() at switch 0, port 196
+t=34301: Handling event queue_decr() at switch 0, port 196
+t=34901: Handling event queue_decr() at switch 0, port 196
+t=35501: Handling event queue_decr() at switch 0, port 196
+t=36101: Handling event queue_decr() at switch 0, port 196
+t=36701: Handling event queue_decr() at switch 0, port 196
+t=37301: Handling event queue_decr() at switch 0, port 196
+t=37901: Handling event queue_decr() at switch 0, port 196
+t=38501: Handling event queue_decr() at switch 0, port 196
+t=39101: Handling event queue_decr() at switch 0, port 196
+t=39701: Handling event queue_decr() at switch 0, port 196
+dpt: Final State:
+
+Switch 0 : {
+
+ Pipeline : [
+    ipv4_lpm(0) :[
+  {key: ((167772674,4294967295)); action: ipv4_forward(8796093022722,2)}
+  {default_action: ipv4_drop(0,0);}
+]
+    queuedepth(1) : [0u32]
+  ]
+
+ Events :   [
+    40301ns: queue_decr() at port 196
+  ]
+
+ Exits :    [
+    bytes(080000000202080000000100080045010014000000003f0064e70a0001010a000202) at port 2, t=800
+    bytes(080000000202080000000100080045010014000000003f0064e70a0001010a000202) at port 2, t=801
+    bytes(080000000202080000000100080045010014000000003f0064e70a0001010a000202) at port 2, t=802
+    bytes(080000000202080000000100080045010014000000003f0064e70a0001010a000202) at port 2, t=803
+    bytes(080000000202080000000100080045010014000000003f0064e70a0001010a000202) at port 2, t=804
+    bytes(080000000202080000000100080045010014000000003f0064e70a0001010a000202) at port 2, t=805
+    bytes(080000000202080000000100080045010014000000003f0064e70a0001010a000202) at port 2, t=806
+    bytes(080000000202080000000100080045010014000000003f0064e70a0001010a000202) at port 2, t=807
+    bytes(080000000202080000000100080045010014000000003f0064e70a0001010a000202) at port 2, t=30600
+    bytes(080000000202080000000100080045010014000000003f0064e70a0001010a000202) at port 2, t=30700
+    bytes(080000000202080000000100080045010014000000003f0064e70a0001010a000202) at port 2, t=30800
+  ]
+
+ Drops :    [ ]
+
+ packet events handled: 17
+ total events handled: 84
+
+}
