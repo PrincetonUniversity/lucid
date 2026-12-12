@@ -2,7 +2,6 @@
 open CCoreSyntax
 open CCoreExceptions
 open CCoreUtils
-open Str
 
 (* for now, group type is an alias for port type *)
 let port_ty = tint (CConfig.c_cfg.port_id_size) ;;

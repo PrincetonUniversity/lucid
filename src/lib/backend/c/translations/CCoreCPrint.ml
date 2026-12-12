@@ -9,14 +9,6 @@ let comma_sep fn lst = String.concat ", " (List.map fn lst)
 let line_sep fn lst = String.concat "\n" (List.map fn lst)
 let comment str = sprintf "/* %s */" str
 
-let is_tbit_int ty = 
-  match ty.raw_ty with 
-  | TInt size ->( 
-    match size with 
-    | 8 | 16 | 32 | 64 -> false
-    | _ -> true)
-  | _ -> false
-;;
 let size_to_string size = string_of_int size
 let arrlen_to_string = string_of_int
 
@@ -141,11 +133,7 @@ let rec e_to_string (e: e) : string =
     let field_strs = List.map2 (fun l e -> "." ^l ^ " = " ^ e) label_strs es_strs in
     let fields_str = String.concat ", " field_strs in    
     "{" ^ fields_str ^ "}"
-  | ECall {f; args; call_kind=CVariant} -> 
-    let f_str = exp_to_string f in
-    let args_str = String.concat ", " (List.map exp_to_string args) in
-    f_str ^ "(" ^ args_str ^ ")"
-    | ECall {f; args; _} -> 
+  | ECall {f; args; _} ->
     let f_str = exp_to_string f in
     let args_str = String.concat ", " (List.map exp_to_string args) in
     f_str ^ "(" ^ args_str ^ ")"
@@ -224,7 +212,7 @@ let rec s_to_string (s: s) : string =
   | SIf (e, s1, s2) -> 
     "if (" ^ exp_to_string e ^ ") {\n" ^ 
     indent 2 (statement_to_string s1) ^ "\n}"
-    ^(if (statement_to_string s2 == "") then 
+    ^(if (statement_to_string s2 = "") then 
       "" else 
       "else {\n" ^ 
       indent 2 (statement_to_string s2) ^ "\n}")

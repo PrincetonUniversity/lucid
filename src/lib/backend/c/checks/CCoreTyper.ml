@@ -16,15 +16,13 @@ type env =
   vars : ty CidMap.t;
   tys  : ty CidMap.t;
   ret_ty : ty option;
-  builtin_checkers : (cid * builtin_checker_t) list
 }
 
-let empty_env = 
+let empty_env =
   {
     vars = CidMap.empty;
     tys = CidMap.empty;
     ret_ty = None;
-    builtin_checkers = CCoreBuiltinCheckers.builtin_checkers;
   }
 ;;
 
@@ -119,9 +117,9 @@ let rec unify_raw_ty env rawty1 rawty2 : env =
     if (List.length tys1 <> List.length tys2) then 
       (ty_err("record types have different numbers of types"));        
     unify_lists env unify_ty tys1 tys2      
-  | TTuple(tys1), TTuple(tys2) -> 
-    if (List.length tys1 <> List.length tys2) then 
-      (ty_err ("record types have different numbers types"));    
+  | TTuple(tys1), TTuple(tys2) ->
+    if (List.length tys1 <> List.length tys2) then
+      (ty_err ("tuple types have different numbers of types"));
     unify_lists env unify_ty tys1 tys2      
   | TFun{arg_tys=arg_tys1; ret_ty=ret_ty1; func_kind=fk1}, TFun{arg_tys=arg_tys2; ret_ty=ret_ty2; func_kind=fk2} -> 
     if (fk1 <> fk2) then 
@@ -180,11 +178,11 @@ let rec infer_exp env exp : env * exp =
           ty_err@@"cannot find type for unbound variable: "^(CCorePPrint.cid_to_string cid)
       in
       env, {exp with e=EVar cid; ety;}
-    | EDeref(inner_exp) -> 
+    | EDeref(inner_exp) ->
       let env, inf_inner_exp = infer_exp env inner_exp in
-      if (is_tref inf_inner_exp.ety) then 
+      if (is_tref inf_inner_exp.ety) then
       (* inner exp should be a global, this is the inner type *)
-      env, {exp with e=EDeref(inner_exp); ety = extract_tref (inf_inner_exp.ety); }
+      env, {exp with e=EDeref(inf_inner_exp); ety = extract_tref (inf_inner_exp.ety); }
       else 
         ty_err (Printf.sprintf "tried to dereference a non reference type (%s : %s)" (CCorePPrint.exp_to_string inf_inner_exp) (CCorePPrint.ty_to_string inf_inner_exp.ety));
     | ETuple(es) ->
@@ -255,10 +253,14 @@ let rec infer_exp env exp : env * exp =
 
 (* derive the type for an operation expression *)
 and infer_eop env op (args : exp list) : env * op * exp list * ty = match op, args with 
-  | Not, [exp] 
-  | Neg, [exp] -> (* shouldn't either not or neg be an arith/bitwise op? *)
+  | Not, [exp] ->
     let env, inf_exp = infer_exp env exp in
     unify_ty env tbool inf_exp.ety, op, [inf_exp], tbool
+  | Neg, [exp] ->
+    let env, inf_exp = infer_exp env exp in
+    if (not (is_tint inf_exp.ety)) then
+      ty_err "negation on non-int";
+    env, op, [inf_exp], inf_exp.ety
   | And, [exp1; exp2] | Or, [exp1; exp2] ->
     let env, inf_exp1 = infer_exp env exp1 in
     let env, inf_exp2 = infer_exp env exp2 in
@@ -361,7 +363,7 @@ and infer_eop env op (args : exp list) : env * op * exp list * ty = match op, ar
       | TName(cid, _) when not (is_textern inf_exp.ety) -> get_ty env cid
       | _ -> inf_exp.ety
     in
-    if not (is_trecord rec_ety or is_tunion rec_ety) then (
+    if not (is_trecord rec_ety || is_tunion rec_ety) then (
       let ty1 = rec_ety in
       let ty2 = trecord [id, rec_ety] in
       dprint_endline@@"type mismatch in project:\n"^(CCorePPrint.ty_to_string ty1)^"\nand\n"^(CCorePPrint.ty_to_string ty2);
@@ -491,9 +493,9 @@ let rec infer_statement env (stmt:statement) =
   | SAssign(OAssign(lexp), exp) ->(
     let env, inf_lexp = infer_exp env lexp in
     let env, inf_exp = infer_exp env exp in
-    try 
+    try
       let env = unify_ty env inf_lexp.ety inf_exp.ety in
-      env, {stmt with s=SAssign(OAssign(lexp), exp)}
+      env, {stmt with s=SAssign(OAssign(inf_lexp), inf_exp)}
     with TypeError(str) -> 
       print_endline ("statement: "^(CCorePPrint.statement_to_string stmt));
       print_endline ("ty 1: "

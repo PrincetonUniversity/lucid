@@ -25,54 +25,26 @@ let rec eops op exps =
     eop op [exp; eops op exps]
 ;;
 
-let rec emacro_op_fold op exps = 
-  match exps with 
-  | [] -> err "no expressions"
-  | [exp] -> exp
-  | exp::exps -> 
-    eop op [exp; eops op exps]
-;;
-let emacro_and_fold = emacro_op_fold And
-let is_tprimative ty = is_tint ty || is_tbool ty
+let emacro_and_fold = eops And
 ;;
 
-(* masked equality expression (e1 & m) == (e2 & m) for all 
+(* masked equality expression (e1 & m) == (e2 & m) for all
    comparable types or compounds of comparable types *)
-let rec compound_masked_eq e1 e2 m = 
+let rec compound_masked_eq e1 e2 m =
   let ty = e1.ety in
   if ((equiv_tys e1.ety e2.ety <> true) || (equiv_tys e1.ety m.ety <> true)) then err "type mismatch" else
-  match ty.raw_ty with 
+  match ty.raw_ty with
     | TUnit -> eval@@vbool true; (* two units are always the same *)
-    | TInt _ 
+    | TInt _
     | TBool -> ((e1 /& m) /== (e2 /& m))
-    | TRecord(ids, tys) -> 
-      let exps = List.map 
-        (fun (id, ty) -> 
-          (* primitive types use the equal operator *)
-          if (is_tprimative ty) 
-            then (((e1/.id) /& (m/.id)) /== ((e2/.id) /& (m/.id)))
-          (* non-primitives get expanded *)
-          else (compound_masked_eq (e1/.id) (e2/.id) (m/.id)))
-        (List.combine ids tys)
-      in
-      emacro_and_fold exps
-    | TTuple(tys) -> 
-      let exps = List.mapi
-        (fun i ty ->
-          (* primitive types use the equal operator *)
-          if (is_tprimative ty) 
-            then (((e1/.@i) /& (m/.@i)) /== ((e2/.@i) /& (m/.@i)))
-          (* non-primitives get expanded *)
-        else (compound_masked_eq (e1/.@i) (e2/.@i) (m/.@i)))
-        tys
-      in
-      emacro_and_fold exps
+    | TRecord(ids, _) ->
+      emacro_and_fold (List.map (fun id -> compound_masked_eq (e1/.id) (e2/.id) (m/.id)) ids)
+    | TTuple(tys) ->
+      emacro_and_fold (List.mapi (fun i _ -> compound_masked_eq (e1/.@i) (e2/.@i) (m/.@i)) tys)
     | TList(_, n) ->
-      emacro_and_fold (List.init (n)
-        (fun i ->
-          let idx =(eval@@vint i 32)  in
-          (((e1/@idx) /& (m/@idx)) /== ((e2/@idx) /& (m/@idx)))
-        ))
+      emacro_and_fold (List.init n (fun i ->
+        let idx = eval@@vint i 32 in
+        compound_masked_eq (e1/@idx) (e2/@idx) (m/@idx)))
     | TPacket -> err "cannot generate masked equality exp for bytes"
     | TPtr(_) -> compound_masked_eq (ederef e1) (ederef e2) (ederef m)
     | TName(_, def_opt) -> (match def_opt with

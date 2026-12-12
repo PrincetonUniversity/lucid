@@ -155,7 +155,6 @@ exception FormError of string
 let id = Id.create
 let cid s = Cid.create [s]
 let sz n = n
-let cid s = Cid.create([s])
 
 (**** types ****)
 let ty raw_ty = {raw_ty=raw_ty; tspan=Span.default}
@@ -252,9 +251,9 @@ let extract_trecord ty = match (base_type ty).raw_ty with
   | TRecord(labels, ts) -> labels, ts
   | _ -> raise (FormError "[extract_trecord] expected TRecord")
 ;;
-let extract_ttuple ty = match ty.raw_ty with 
+let extract_ttuple ty = match ty.raw_ty with
   | TTuple(ts) -> ts
-  | _ -> raise (FormError "[extract_ttuple] expected TRecord")
+  | _ -> raise (FormError "[extract_ttuple] expected TTuple")
 ;;
 let extract_tlist ty = match ty.raw_ty with
   | TList(ty, len) -> ty, len
@@ -271,7 +270,7 @@ let extract_tname ty = match ty.raw_ty with
 
 let extract_tref ty = match ty.raw_ty with
   | TPtr(tinner) -> tinner
-  | _ -> raise (FormError "[extract_tref] expected TGlobal")
+  | _ -> raise (FormError "[extract_tref] expected TPtr")
 
 
 let tuple_length ty = match ty.raw_ty with 

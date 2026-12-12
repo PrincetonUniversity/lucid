@@ -329,6 +329,13 @@ let translate_pat (pat:C.pat) (ty : C.ty) : F.pat =
   | PWild -> F.PWild (translate_ty ty)
 ;;
 
+let widen_loc e =
+  let e = translate_exp e in
+  if CCoreSyntax.bitsizeof_ty_exn e.ety < CConfig.c_cfg.switch_id_size
+  then CCoreSyntax.ecast (F.tint CConfig.c_cfg.switch_id_size) e
+  else e
+;;
+
 let rec translate_statement (stmt:C.statement) : F.statement = 
   let stmt' = match stmt.s with 
   | C.SNoop -> F.snoop |> F.swrap stmt.sspan
@@ -362,35 +369,15 @@ let rec translate_statement (stmt:C.statement) : F.statement =
   | C.SGen(GSingle(None), { e = C.ECall(cid, [ev; d], _); _ }) when Cid.names cid = ["Event"; "delay"] ->
     F.egen_delay (translate_exp ev) (translate_exp d) |> F.sunit |> F.swrap stmt.sspan
   | C.SGen(GPort(port), { e = C.ECall(cid, [ev; d], _); _ }) when Cid.names cid = ["Event"; "delay"] ->
-    let port = translate_exp port in
-    let port = if CCoreSyntax.bitsizeof_ty_exn port.ety < CConfig.c_cfg.switch_id_size 
-      then CCoreSyntax.ecast (F.tint CConfig.c_cfg.switch_id_size) port
-      else port
-    in
-    F.egen_port_delay port (translate_exp ev) (translate_exp d) |> F.sunit |> F.swrap stmt.sspan
-  | C.SGen(GSingle(None), ev) -> 
+    F.egen_port_delay (widen_loc port) (translate_exp ev) (translate_exp d) |> F.sunit |> F.swrap stmt.sspan
+  | C.SGen(GSingle(None), ev) ->
     F.egen_self (translate_exp ev) |> F.sunit |> F.swrap stmt.sspan
-  | C.SGen(GSingle(Some(loc)), ev) -> 
-    let loc = translate_exp loc in
-    let loc = if CCoreSyntax.bitsizeof_ty_exn loc.ety < CConfig.c_cfg.switch_id_size 
-      then CCoreSyntax.ecast (F.tint CConfig.c_cfg.switch_id_size) loc
-      else loc
-    in
-    F.egen_switch (loc) (translate_exp ev) |> F.sunit |> F.swrap stmt.sspan
-  | C.SGen(GPort(port), ev) -> 
-    let port = translate_exp port in
-    let port = if CCoreSyntax.bitsizeof_ty_exn port.ety < CConfig.c_cfg.switch_id_size 
-      then CCoreSyntax.ecast (F.tint CConfig.c_cfg.switch_id_size) port
-      else port
-    in
-    F.egen_port (port) (translate_exp ev) |> F.sunit |> F.swrap stmt.sspan
-  | C.SGen(GMulti(port), ev) -> 
-    let port = translate_exp port in
-    let port = if CCoreSyntax.bitsizeof_ty_exn port.ety < CConfig.c_cfg.switch_id_size 
-      then CCoreSyntax.ecast (F.tint CConfig.c_cfg.switch_id_size) port
-      else port
-    in
-    F.egen_group (port) (translate_exp ev) |> F.sunit |> F.swrap stmt.sspan
+  | C.SGen(GSingle(Some(loc)), ev) ->
+    F.egen_switch (widen_loc loc) (translate_exp ev) |> F.sunit |> F.swrap stmt.sspan
+  | C.SGen(GPort(port), ev) ->
+    F.egen_port (widen_loc port) (translate_exp ev) |> F.sunit |> F.swrap stmt.sspan
+  | C.SGen(GMulti(port), ev) ->
+    F.egen_group (widen_loc port) (translate_exp ev) |> F.sunit |> F.swrap stmt.sspan
   | C.SSeq(s1, s2) -> 
     F.sseq (translate_statement s1) (translate_statement s2) |> F.swrap stmt.sspan
   | C.SMatch(exps, branches) ->
@@ -590,27 +577,6 @@ let translate_decl (decl:C.decl) : F.decl =
   in
   {decl' with dspan = decl.dspan}
 ;;
-
-(* infer the sizes of location identifiers in the program, which includes port_id and switch_id. *)
-   let infer_loc_id_sizes = 
-    let v = object inherit [_] C.s_iter as super
-      method! visit_exp () exp = 
-        match exp.e with
-        | C.EVar(cid) when (Cid.equal (Cid.id Builtins.ingr_port_id) cid) -> 
-          CConfig.c_cfg.port_id_size <- C.size_of_tint exp.ety;
-        | _ -> super#visit_exp () exp
-      
-      method! visit_statement () stmt = 
-        match stmt.s with 
-        | C.SGen(GSingle(Some(loc)), _) -> 
-          CConfig.c_cfg.switch_id_size <- C.size_of_tint loc.ety;
-        | C.SGen(GPort(port), _) -> 
-          CConfig.c_cfg.port_id_size <- C.size_of_tint port.ety;
-        | _ -> super#visit_statement () stmt
-    end
-    in
-    v#visit_decls ()
-  ;;
 
 (* the image of a Core DEvent, used only during translation: is_packet and
    has_payload are known here (from the event sort and the payload analysis)

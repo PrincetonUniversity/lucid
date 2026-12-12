@@ -259,14 +259,14 @@ This branch refactored the `lucidcc` backend to produce the platform-specific bo
   so that it could represent Lucid programs with value semantics and abstract 
   builtins as used in the interpreter IR and also Lucid programs with reference 
   semantics that can be translated directly to C. 
-- **Extensibility.** In the first half of the C compiler's pipeline, the 
+- **Extensibility.** In the front half of the C compiler's pipeline, the 
   code has no pointers and passes data by value. C-specific transformations 
   happen only after a certain point. The aim is that a backend to other languages 
-  besides C will eventually be able to re-use the first half of the current C backend. 
+  besides C will be able to re-use the front half.
 - **Type and form checking improvements.** The C compiler's type and form checking 
   passes have many improvements to catch bugs in transformation passes. 
-- **A smaller IR.** Design improvements and code cleanup allowed the backend 
-  to shrink from about 7,800 to 6,700 lines while gaining the features above. (DOUBLE CHECK THIS AFTER FINAL UPDATES)
+- **C backend cleanup.** The C backend's IR is more compact, and various code cleanup 
+  and refactor shrunk the backend from ~7,800 to ~7,300 lines.
 
 
 ### Also on this branch (not C backend)

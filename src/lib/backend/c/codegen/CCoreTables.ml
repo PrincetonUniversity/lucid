@@ -704,10 +704,10 @@ let monomorphic_table_calls =
         (* replace generic table function call with table-specific function call, 
            then remove the table argument *)
         let f_cid, _ = extract_evar f in
-        if (List.mem f_cid table_fun_cids) then 
+        if (List.mem f_cid table_fun_cids) then
         (
-          let tbl_id, _ = extract_evar (List.hd args) in 
-          let args = List.tl args in
+          let tbl_id, _ = extract_evar (List.hd args) in
+          let args = List.map (super#visit_exp ()) (List.tl args) in
           let fun_id = match (Cid.names f_cid) with 
             | ["Table"; fname] 
             | ["TernaryTable"; fname] -> Cid.str_cons_plain fname tbl_id

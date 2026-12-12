@@ -52,8 +52,8 @@ let tuple_assign_checker = object
 
   method! visit_OTupleLocal _ _ _ = 
     err_in_decl cur_decl_opt "tuple locals are not supported in C"
-  method! visit_OTupleAssign _ _ = 
-    err_in_decl cur_decl_opt "tuple locals are not supported in C"
+  method! visit_OTupleAssign _ _ =
+    err_in_decl cur_decl_opt "tuple assigns are not supported in C"
 end
 
 
@@ -205,10 +205,10 @@ let ptr_checker =
         super#visit_decl env decl
 
     method! visit_TPtr _ =
-      err_in_decl cur_decl "pointer types are not supported in the C backend";
+      err_in_decl cur_decl "pointer types should not appear before C lowering";
 
     method! visit_EDeref _ =
-      err_in_decl cur_decl "dereference operator (*) is not supported in the C backend"
+      err_in_decl cur_decl "dereference operator (*) should not appear before C lowering"
   end
 ;;
 
