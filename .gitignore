@@ -68,4 +68,6 @@ dptf
 *.bbl
 *.blg
 *.out
+# (but not the expected outputs of the p4 bmv2 example tests)
+!examples/p4_bmv2_examples/expected_output/*.out
 *.pdf

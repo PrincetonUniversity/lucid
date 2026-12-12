@@ -42,7 +42,7 @@ cd lucid
 make
 ```
 
-*Note: On Linux, if your user id is not 1000 (`id -u`), the container can't write to the mounted repo. Before entering it, run `chmod -R a+rwX .` from the root of the lucid repo.*
+*Note: On Linux, you may have write issues if your user id is not 1000 (`id -u`). In that case, you can try running `chmod -R a+rwX .` from the root of the lucid repo before starting.*
 
 
 5. Test the new C compiler
