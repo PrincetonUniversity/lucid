@@ -1,9 +1,5 @@
-// Delayed generates. Each ping(x) sends out(100 + x) at once and out(x) after
-// 2.5 ms, and recirculates ping(x + 1) after 1 ms, up to x = 2. So the
-// undelayed outputs of the three pings come first, 1 ms apart, then the delayed
-// ones. The delays are wide enough that the order doesn't depend on how fast the
-// program runs: on the DPDK target under x86 emulation, a first packet can take
-// over 100 us.
+// Delayed generates: each ping(x) sends out(100 + x) immediately, schedules
+// out(x) after 2.5 ms, and recirculates ping(x + 1) after 1 ms (up to x = 2).
 event ping(int<32> x);
 event out(int<32> x);
 

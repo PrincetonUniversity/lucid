@@ -1,7 +1,5 @@
 // LUCIDCC_REJECT: generate_ports
-// This program floods with generate_ports (multicast), which the C backend does not
-// support (single-port out_events only). The C compatibility gate must reject it -- see
-// CCoreWellformedC.feature_gate. Kept here as an expected-rejection test.
+// Floods with generate_ports (multicast), which lucidcc does not support.
 global Array.t<8> learned_macs_1 = Array.create(4); // True if we've learnd this mac address
 global Array.t<8> learned_macs_2 = Array.create(4); // Second copy so we can access it twice
 global Array.t<8> mac_table = Array.create(4); // 2-bit mac addresses, 8-bit ports

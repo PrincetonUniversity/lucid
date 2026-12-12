@@ -1,5 +1,4 @@
-// 64-bit integer constants past OCaml's native int: one with the top bit set,
-// and one at 2^62. Both must reach the C output exactly.
+// 64-bit integer constants past OCaml's native int (top bit set and 2^62).
 packet event pkt(int<64> a, int<64> b, Payload.t pl);
 
 handle pkt(int<64> a, int<64> b, Payload.t pl) {

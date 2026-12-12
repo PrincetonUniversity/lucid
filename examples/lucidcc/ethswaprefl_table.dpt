@@ -1,8 +1,5 @@
-// A benchmark program: the ethernet reflector (ethswaprefl) plus one table lookup per
-// packet, to measure what a table costs as it grows (test/bench_lucidcc). The table maps
-// the low 32 bits of the destination MAC to a new ethertype. A hit rewrites the
-// ethertype; a miss keeps it. Entries come from do_install events, e.g. a benchmark's
-// preload. No printfs: a print per packet costs far more than the table.
+// Ethernet reflector with one exact-table lookup per packet (used by test/bench_lucidcc).
+// Maps the low 32 bits of dst MAC to a new ethertype; misses keep the original ethertype.
 packet event ethpkt(int<48> dst, int<48> src, int<16> ety, Payload.t pl);
 
 action int<16> set_ety(int<16> new_ety)(int<16> ety) {

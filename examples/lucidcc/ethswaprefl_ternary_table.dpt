@@ -1,6 +1,5 @@
-// The ternary-table twin of ethswaprefl_table.dpt, for comparing an exact table with a
-// ternary table that is used as one (test/bench_lucidcc): every entry has a full mask
-// and the same priority. The events and the behavior are the same as ethswaprefl_table's.
+// Ternary-table version of ethswaprefl_table.dpt (full masks, equal priority),
+// used by test/bench_lucidcc to compare exact vs. ternary table performance.
 packet event ethpkt(int<48> dst, int<48> src, int<16> ety, Payload.t pl);
 
 action int<16> set_ety(int<16> new_ety)(int<16> ety) {

@@ -1,12 +1,8 @@
-// Table.update and Table.remove, plus the operations that leave a table 
-// unchanged: installing an entry that is already there, installing into a 
-// full table, and updating or removing an entry that is not there 
-// (cases/tables_update_remove.json). 
+// Exact table install, update, and remove (2-entry table).
 //   do_install(key, val) -- install hit_acn(val) for key
-//   do_update(key, val)  -- change key's entry to hit_acn(val)
+//   do_update(key, val)  -- update key's entry to hit_acn(val)
 //   do_remove(key)       -- remove key's entry
-//   do_query(key)        -- look key up and emit query_result(key, val, hit) on port 1
-// A miss runs the default miss_acn, which echoes the lookup arg (1000).
+//   do_query(key)        -- lookup key and emit query_result(key, val, hit) on port 1
 
 type res_t = {
   int val;

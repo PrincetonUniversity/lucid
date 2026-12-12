@@ -1,9 +1,5 @@
-// hash<16>(checksum, ...): recompute an IPv4 header checksum and write it back.
-// End-to-end check of the wire-format checksum: the header's sub-byte fields
-// (version/ihl/dscp/ecn, flags/frag) must be packed bit-concatenated MSB-first
-// (not as C container bytes) before the RFC 1071 ones-complement fold. The
-// test case's input has a wrong checksum; the expected output has the correct one
-// (computed independently in python by test/lucidcc/gen_pcaps.py).
+// Recomputes the IPv4 header checksum via hash<16>(checksum, ...) and reflects
+// the packet. Non-IPv4 frames are reflected unchanged.
 type eth_t = {
   int<48> dst_mac;
   int<48> src_mac;

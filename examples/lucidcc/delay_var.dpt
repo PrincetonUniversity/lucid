@@ -1,6 +1,5 @@
 // LUCIDCC_REJECT: only as the event of a generate
-// The C backend implements Event.delay as part of the generate that sends
-// it; a delayed event held in a variable is rejected.
+// lucidcc only supports Event.delay directly inside a generate statement.
 event ping(int<32> x);
 
 handle ping(int<32> x) {
