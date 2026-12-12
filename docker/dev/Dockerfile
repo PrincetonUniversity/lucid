@@ -57,7 +57,7 @@ RUN opam install -y --confirm-level=unsafe-yes \
         odoc integers "batteries=3.5.1" ounit ANSITerminal menhir \
         ppx_deriving ppx_string_interpolation zarith visitors fileutils \
         ppx_import "core<=v0.14.1" "dune=3.15.3" ocamlgraph angstrom \
-        "yojson=2.2.2" pyml pprint z3 "pp<=1.2.0" "cstruct=6.2.0" "ppx_cstruct=6.2.0"
+        "yojson=2.2.2" pyml pprint "z3=4.13.3" "pp<=1.2.0" "cstruct=6.2.0" "ppx_cstruct=6.2.0"
 
 # 5b. editor tooling: LSP + formatter (ocamlformat pinned to match .ocamlformat).
 # Pre-installing these stops the VSCode OCaml Platform extension from trying to
