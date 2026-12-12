@@ -247,6 +247,9 @@ This branch refactored the `lucidcc` backend to produce the platform-specific bo
 
 - **C backend cleanup.** The C backend's IR is more compact, and various code cleanup and refactor shrunk the backend from ~7,800 to ~7,300 lines.
 
+### Documentation
+
+The language manual has been updated (in `docs/manual`) and on the lucid wiki to include the new table features and a section on the C backend.
 
 ### Also on this branch (not C backend)
 
